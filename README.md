@@ -2,20 +2,41 @@
 
 AIが変更するGherkin仕様を、人間が作業を中断せずにレビューするためのTUIを開発しています。行単位の差分では把握しにくい、Scenarioの変更や共有するBackgroundの影響を確認できることが目的です。
 
-現在は **Phase 1のCore** を実装しています。変更前後のGherkinから、Feature・Rule・Scenario・Stepの構造化差分を返します。TUI、ファイル監視、レビュー状態の保存、Git連携、tmux・Orcaの分割起動は後続フェーズです。
+現在は **Phase 2の単独TUI** まで実装しています。指定ディレクトリのGherkinを監視し、Gitとの構造化差分を自動表示します。構文エラー中は最後の正常な表示を古い情報として保持し、修正後に復旧します。レビュー状態の保存はPhase 3、tmux・Orcaの分割起動はPhase 4です。
 
 ## 開発環境と実行方法
 
-[Mise](https://mise.jdx.dev/) でNode.js、pnpm、CI検証ツールのバージョンを [mise.toml](mise.toml) に固定しています。CIも同じ設定を読み込みます。pnpmの `packageManager` はMiseの指定と同じ版にそろえます。
+[Mise](https://mise.jdx.dev/) でNode.js、pnpm、テスト用Python、CI検証ツールのバージョンを [mise.toml](mise.toml) に固定しています。CIも同じ設定を読み込みます。pnpmの `packageManager` はMiseの指定と同じ版にそろえます。
 
 ```bash
 mise install
 mise exec -- pnpm install --frozen-lockfile
 mise exec -- pnpm check
-mise exec -- pnpm demo
+mise exec -- pnpm start tui ./features
 ```
 
-`pnpm check` は型とGherkin構文を検査し、テストを実行してRule IDの参照も照合します。`pnpm demo` は日本語仕様の承認者変更を比較します。
+`pnpm check` は型とReactルールとGherkin構文を検査し、実PTYを含むテストを実行してRule IDの参照も照合します。起動時のGit HEADを比較基準とし、`r` で再読み込みしても基準は変えません。Git未管理・初回コミット前の場合は空の仕様と比較します。
+
+```bash
+mise exec -- pnpm start tui . --base HEAD~1 --exclude vendor
+mise exec -- node bin/gherpeek.ts tui --help
+```
+
+パス省略時は現在のディレクトリを監視します。`.git` と `node_modules` は標準で除外し、監視対象内のシンボリックリンクは追跡しません。対話端末から起動してください。npmへの配布はまだ行っていません。
+
+| キー | 操作 |
+|---|---|
+| `j/k`・`↑/↓` | 一覧を移動 |
+| `Enter`・`Esc` | 詳細を開く・一覧へ戻る |
+| `d` | 差分と現在の内容を切り替える |
+| `PageUp/PageDown` | 詳細をスクロール |
+| `r` | 作業ファイルを再読み込み |
+| `?` | 操作方法 |
+| `q`・`Ctrl+C` | 終了 |
+
+80列以上は一覧と詳細を左右、50〜79列は上下に表示します。50列未満は一覧と詳細を切り替えます。レビュー済み操作の `a/u/f` はPhase 3で追加します。
+
+`mise exec -- pnpm demo` ではCoreだけの比較例も確認できます。
 
 ```text
 変更種別: semantic
@@ -69,3 +90,4 @@ CIはNode.js 24で `pnpm check` を実行します。アクションの依存は
 - [プロダクト設計](idea.md)
 - [Coreの実装計画](docs/implementation-plan.md)
 - [検証計画と保証先](docs/tdd.md)
+- [単独TUIとファイル監視](docs/phase2-plan.md)
