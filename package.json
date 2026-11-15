@@ -4,6 +4,9 @@
   "private": true,
   "description": "Semantic Gherkin review for AI-assisted development",
   "type": "module",
+  "bin": {
+    "gherpeek": "bin/gherpeek.ts"
+  },
   "packageManager": "pnpm@12.14.0",
   "engines": {
     "node": "24.x",
@@ -15,15 +18,28 @@
     "demo": "node examples/compare.ts",
     "typecheck": "tsc --noEmit",
     "specs": "node scripts/check-specs.ts",
-    "check": "pnpm typecheck && pnpm test && pnpm specs"
+    "lint": "eslint --flag unstable_native_nodejs_ts_config .",
+    "start": "node --import tsx src/cli/index.ts",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm specs"
   },
   "dependencies": {
     "@cucumber/gherkin": "^43.0.0",
-    "@cucumber/messages": "^35.0.0"
+    "@cucumber/messages": "^35.0.0",
+    "ink": "^8.0.0",
+    "react": "^19.3.1",
+    "chokidar": "^6.0.0",
+    "wrap-ansi": "^10.0.2",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@types/node": "^25.9.9",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.0",
+    "@xterm/headless": "^6.0.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^10.15.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "@babel/eslint-parser": "^8.1.2",
+    "@babel/core": "^8.1.2"
   }
 }
