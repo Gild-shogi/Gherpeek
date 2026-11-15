@@ -1,4 +1,4 @@
-import type { Background, Metadata, ReviewDocument, Scenario } from './model.ts';
+import type { Background, Feature, ReviewDocument, Rule, Scenario } from './model.ts';
 import { stepValue } from './semantic.ts';
 
 export type Pair<T> =
@@ -8,17 +8,17 @@ export type Pair<T> =
 
 export type ScenarioContext = Readonly<{
   filePath: string;
-  feature: Metadata;
-  rule: Metadata | null;
+  feature: Feature;
+  rule: Rule | null;
   featureBackground: Background | null;
   ruleBackground: Background | null;
   scenario: Scenario;
 }>;
 
 export function matchScenarios(before: ReviewDocument, after: ReviewDocument): readonly Pair<ScenarioContext>[] {
-  const named = pairUnique(contexts(before), contexts(after), value => JSON.stringify([scope(value), value.scenario.name]));
+  const named = pairUnique(contexts(before), contexts(after), value => scopedKey(value, value.scenario.name));
   const renamed = pairUnique(named.deleted, named.added, value => value.scenario.steps.length
-    ? JSON.stringify([scope(value), value.scenario.steps.map(stepValue)])
+    ? scopedKey(value, value.scenario.steps.map(stepValue))
     : null);
   return [
     ...named.matched,
@@ -28,8 +28,9 @@ export function matchScenarios(before: ReviewDocument, after: ReviewDocument): r
   ];
 }
 
-function scope(value: ScenarioContext): string {
-  return JSON.stringify([value.filePath, value.feature.name, value.rule?.name ?? null]);
+function scopedKey(value: ScenarioContext, content: unknown): string | null {
+  if (value.rule && value.feature.children.filter(child => child.kind === 'rule' && child.name === value.rule?.name).length !== 1) return null;
+  return JSON.stringify([value.filePath, value.feature.name, value.rule?.name ?? null, content]);
 }
 
 function contexts(document: ReviewDocument): ScenarioContext[] {

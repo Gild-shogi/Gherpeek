@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { matchScenarios } from '../src/core/identity.ts';
-import { document, scenario, step } from './helpers.ts';
+import { document, rule, scenario, step } from './helpers.ts';
 
 test('[R-IDENTITY-01] 一意な同名Scenarioを順序や内容に依存せず対応付ける', () => {
   const before = document([scenario('通常申請'), scenario('高額申請', [step('支店長が承認', 'outcome')])]);
@@ -12,6 +12,12 @@ test('[R-IDENTITY-01] 一意な同名Scenarioを順序や内容に依存せず�
     if (match.kind !== 'matched') throw new Error('対応付け失敗');
     expect(match.before.scenario.name).toBe(match.after.scenario.name);
   }
+});
+
+test('[R-IDENTITY-03] 同名Ruleが複数ある曖昧な階層では対応付けを確定しない', () => {
+  const before = document([rule('承認', [scenario('通常申請')]), rule('承認', [scenario('高額申請')])]);
+  const after = document([rule('承認', [scenario('高額申請')]), rule('承認', [scenario('通常申請')])]);
+  expect(matchScenarios(before, after).map(pair => pair.kind)).toEqual(['deleted', 'deleted', 'added', 'added']);
 });
 
 test('[R-IDENTITY-03] 同じStep列の候補が複数ある場合は無理に対応付けない', () => {

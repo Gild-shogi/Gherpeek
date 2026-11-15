@@ -52,3 +52,9 @@ Feature: 変更前後のScenarioの対応付け
       And "features/travel.feature" にScenario "通常申請" を追加する
       Then 元のファイルのScenarioは削除として扱う
       And 別ファイルのScenarioは追加として扱う
+
+    Example: 同じ名前のRuleが複数ある
+      Given 同じFeatureにRule "承認" が2つある
+      And 一方にScenario "通常申請" と他方にScenario "高額申請" がある
+      When 2つのRuleの並びを入れ替える
+      Then 階層の対応付けが曖昧なため両方のScenarioを削除と追加として扱う
