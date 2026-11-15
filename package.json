@@ -1,0 +1,28 @@
+{
+  "name": "gherpeek",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Semantic Gherkin review for AI-assisted development",
+  "type": "module",
+  "packageManager": "pnpm@12.14.0",
+  "engines": {
+    "node": "24.x",
+    "pnpm": ">=11"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit",
+    "specs": "node scripts/check-specs.ts",
+    "check": "pnpm typecheck && pnpm test && pnpm specs"
+  },
+  "dependencies": {
+    "@cucumber/gherkin": "^43.0.0",
+    "@cucumber/messages": "^35.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.9",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}
