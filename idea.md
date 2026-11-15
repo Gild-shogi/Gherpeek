@@ -1,4 +1,4 @@
-# Gherkin Review — 設計書
+# Gherpeek — 設計書
 
 **Version:** 0.1.0（初期設計）
 **Status:** Draft
@@ -9,7 +9,7 @@
 
 ### 1.1 プロダクトの目的
 
-Gherkin Reviewは、AIコーディングエージェントによって変更されるGherkin仕様を、人間がリアルタイムに確認・レビューするためのTerminal User Interface（TUI）ツールである。
+Gherpeekは、AIコーディングエージェントが変更するGherkin仕様を、人間がリアルタイムに確認・レビューするTUIツールです。
 
 Claude CodeやCodexなどのAIエージェントによる開発では、実装だけでなく仕様の追加・変更もエージェントが行う。しかし、ターミナルでの対話を中心とした開発環境では、変更された仕様の全体像や差分を継続的に把握しにくい。
 
@@ -47,7 +47,7 @@ Claude CodeやCodexなどのAIエージェントによる開発では、実装�
 ### 2.1 基本フロー
 
 1. 開発者がClaude CodeやCodexを使用している。
-2. `gherkin-review open` を実行する。
+2. `gherpeek open` を実行する。
 3. 対応するターミナルマルチプレクサを検出し、新しいペインを生成する。
 4. 新しいペインでレビューTUIを起動する。
 5. AIエージェントが `.feature` ファイルを更新する。
@@ -63,22 +63,22 @@ Claude CodeやCodexなどのAIエージェントによる開発では、実装�
 
 ```bash
 # 自動検出して分割ビューを開く
-gherkin-review open
+gherpeek open
 
 # 監視ディレクトリを指定
-gherkin-review open ./features
+gherpeek open ./features
 
 # tmuxを明示
-gherkin-review open --terminal tmux
+gherpeek open --terminal tmux
 
 # Orcaを明示
-gherkin-review open --terminal orca
+gherpeek open --terminal orca
 
 # 分割せずに現在のターミナルで起動
-gherkin-review tui
+gherpeek tui
 
 # Gitとの比較
-gherkin-review tui --base HEAD
+gherpeek tui --base HEAD
 ```
 
 `open` は表示環境の制御、`tui` はレビュー画面の起動のみを担当する。
@@ -86,7 +86,7 @@ gherkin-review tui --base HEAD
 ### 2.3 TUIの基本レイアウト
 
 ```text
-┌─ Gherkin Review ─────────────────────┐
+┌─ Gherpeek ───────────────────────────┐
 │ ● WATCHING             4 unreviewed │
 ├──────────────────────────────────────┤
 │ Features                             │
@@ -303,7 +303,7 @@ AIエージェントがファイルを書き換えている途中では、Gherki
 ```text
 ┌─────────────────────────────────┐
 │           CLI Entry             │
-│   gherkin-review open / tui     │
+│   gherpeek open / tui           │
 └────────────────┬────────────────┘
                  │
        ┌─────────▼─────────┐
@@ -615,7 +615,7 @@ MVPの性能目標：
 
   シナリオ: レビュー画面を開く
     前提 tmuxでAIエージェントを使用している
-    もし gherkin-review openを実行する
+    もし gherpeek openを実行する
     ならば 新しいペインにレビューTUIが表示される
     かつ AIエージェントは中断されない
 ```
