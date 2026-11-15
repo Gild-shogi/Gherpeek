@@ -12,6 +12,7 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
+    "demo": "node examples/compare.ts",
     "typecheck": "tsc --noEmit",
     "specs": "node scripts/check-specs.ts",
     "check": "pnpm typecheck && pnpm test && pnpm specs"
