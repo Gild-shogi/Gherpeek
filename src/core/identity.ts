@@ -1,0 +1,72 @@
+import type { Background, Metadata, ReviewDocument, Scenario } from './model.ts';
+import { stepValue } from './semantic.ts';
+
+export type Pair<T> =
+  | Readonly<{ kind: 'added'; after: T }>
+  | Readonly<{ kind: 'deleted'; before: T }>
+  | Readonly<{ kind: 'matched'; before: T; after: T }>;
+
+export type ScenarioContext = Readonly<{
+  filePath: string;
+  feature: Metadata;
+  rule: Metadata | null;
+  featureBackground: Background | null;
+  ruleBackground: Background | null;
+  scenario: Scenario;
+}>;
+
+export function matchScenarios(before: ReviewDocument, after: ReviewDocument): readonly Pair<ScenarioContext>[] {
+  const named = pairUnique(contexts(before), contexts(after), value => JSON.stringify([scope(value), value.scenario.name]));
+  const renamed = pairUnique(named.deleted, named.added, value => value.scenario.steps.length
+    ? JSON.stringify([scope(value), value.scenario.steps.map(stepValue)])
+    : null);
+  return [
+    ...named.matched,
+    ...renamed.matched,
+    ...renamed.deleted.map(value => ({ kind: 'deleted' as const, before: value })),
+    ...renamed.added.map(value => ({ kind: 'added' as const, after: value })),
+  ];
+}
+
+function scope(value: ScenarioContext): string {
+  return JSON.stringify([value.filePath, value.feature.name, value.rule?.name ?? null]);
+}
+
+function contexts(document: ReviewDocument): ScenarioContext[] {
+  const feature = document.feature;
+  if (!feature) return [];
+  return feature.children.flatMap((child): ScenarioContext[] => {
+    const common = { filePath: document.filePath, feature, featureBackground: feature.background };
+    if (child.kind === 'scenario') return [{ ...common, rule: null, ruleBackground: null, scenario: child }];
+    return child.scenarios.map(scenario => ({ ...common, rule: child, ruleBackground: child.background, scenario }));
+  });
+}
+
+export function pairUnique<T>(before: readonly T[], after: readonly T[], key: (value: T) => string | null) {
+  const group = (values: readonly T[]) => {
+    const buckets = new Map<string, T[]>();
+    for (const value of values) {
+      const name = key(value);
+      if (name === null) continue;
+      const bucket = buckets.get(name) ?? [];
+      bucket.push(value);
+      buckets.set(name, bucket);
+    }
+    return buckets;
+  };
+  const oldGroups = group(before);
+  const newGroups = group(after);
+  const matched: Extract<Pair<T>, { kind: 'matched' }>[] = [];
+  const matchedBefore = new Set<T>();
+  const matchedAfter = new Set<T>();
+  for (const [name, values] of oldGroups) {
+    const candidates = newGroups.get(name);
+    const previous = values[0];
+    const current = candidates?.[0];
+    if (values.length !== 1 || candidates?.length !== 1 || previous === undefined || current === undefined) continue;
+    matched.push({ kind: 'matched', before: previous, after: current });
+    matchedBefore.add(previous);
+    matchedAfter.add(current);
+  }
+  return { matched, deleted: before.filter(value => !matchedBefore.has(value)), added: after.filter(value => !matchedAfter.has(value)) };
+}
