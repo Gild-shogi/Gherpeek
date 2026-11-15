@@ -6,12 +6,13 @@ AIが変更するGherkin仕様を、人間が作業を中断せずにレビュ�
 
 ## 開発環境と実行方法
 
-Node.js 24とpnpm v11以降が必要です。使用するpnpmの版は `package.json` の `packageManager` に固定しています。
+[Mise](https://mise.jdx.dev/) でNode.js、pnpm、CI検証ツールのバージョンを [mise.toml](mise.toml) に固定しています。CIも同じ設定を読み込みます。pnpmの `packageManager` はMiseの指定と同じ版にそろえます。
 
 ```bash
-pnpm install --frozen-lockfile
-pnpm check
-pnpm demo
+mise install
+mise exec -- pnpm install --frozen-lockfile
+mise exec -- pnpm check
+mise exec -- pnpm demo
 ```
 
 `pnpm check` は型とGherkin構文を検査し、テストを実行してRule IDの参照も照合します。`pnpm demo` は日本語仕様の承認者変更を比較します。
@@ -24,6 +25,14 @@ pnpm demo
 ```
 
 実行例のコードは [examples/compare.ts](examples/compare.ts) にあります。
+
+Miseをシェルで有効化している場合は、`pnpm check` などを直接実行できます。CI定義は固定したツールで次のように検証します。
+
+```bash
+mise exec -- actionlint .github/workflows/ci.yml
+mise exec -- zizmor --offline .github/workflows/ci.yml
+gh actions-lock --verify-local
+```
 
 ## Coreの入口
 
