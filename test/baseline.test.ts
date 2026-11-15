@@ -1,12 +1,14 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, mkdir, writeFile, rm, symlink } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, rm, symlink, cp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { loadBaseline } from '../src/infrastructure/git/baseline.ts';
 
 test('[R-BASE-01] HEADと明示した基準を起動時のコミットに固定する', async () => {
-  const root = await mkdtemp(join(tmpdir(), 'gherpeek-git-'));
+  const temporary = await mkdtemp(join(tmpdir(), 'gherpeek-git-'));
+  const root = join(temporary, 'repository with trailing space ');
+  await mkdir(root);
   const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
   try {
     git('init', '-q');
@@ -26,6 +28,27 @@ test('[R-BASE-01] HEADと明示した基準を起動時のコミットに固定�
     expect(baseline.sources.get('expense.feature')).toBe(original);
     expect((await loadBaseline(join(root, directory), 'HEAD~1')).sources.get('expense.feature')).toBe(original);
     await expect(loadBaseline(root, 'missing')).rejects.toThrow(/missing/);
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+});
+
+test('[R-BASE-01] 不足したGitオブジェクトを外部から自動取得しない', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'gherpeek-partial-'));
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
+  try {
+    git('init', '-q');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.invalid');
+    await writeFile(join(root, 'expense.feature'), 'Feature: Expense\n');
+    git('add', '.'); git('commit', '-qm', 'test missing blob');
+    const blob = git('rev-parse', 'HEAD:expense.feature');
+    await cp(join(root, '.git'), join(root, 'remote.git'), { recursive: true });
+    git('config', 'remote.origin.url', `file://${join(root, 'remote.git')}`);
+    git('config', 'remote.origin.promisor', 'true');
+    expect((await loadBaseline(root, null)).sources.get('expense.feature')).toBe('Feature: Expense\n');
+    await rm(join(root, '.git/objects', blob.slice(0, 2), blob.slice(2)));
+    await expect(loadBaseline(root, null)).rejects.toThrow();
   } finally {
     await rm(root, { recursive: true, force: true });
   }

@@ -13,11 +13,11 @@ export type Baseline = Readonly<{
 export async function loadBaseline(root: string, reference: string | null, excluded: readonly string[] = []): Promise<Baseline> {
   const git = (args: readonly string[]) => execute('git', ['--no-pager', '--literal-pathspecs', ...args], {
     cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
-    env: { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0' },
+    env: { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0' },
   });
   let repository: string;
   try {
-    repository = (await git(['rev-parse', '--show-toplevel'])).stdout.trim();
+    repository = (await git(['rev-parse', '--show-toplevel'])).stdout.replace(/\n$/u, '');
   } catch (error) {
     if (error instanceof Error && 'stderr' in error && typeof error.stderr === 'string' && error.stderr.includes('not a git repository')) {
       if (reference) throw new Error(`比較リビジョン ${reference} を解決できません。Git管理のディレクトリを指定してください。`);
