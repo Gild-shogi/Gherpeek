@@ -8,7 +8,7 @@ async function files(directory: string, pattern: RegExp): Promise<string[]> {
 }
 
 const featureFiles = await files('features', /\.feature$/);
-const testFiles = await files('test', /\.(test|spec)\.ts$/);
+const testFiles = await files('test', /\.(test|spec|e2e)\.ts$/);
 const rules = new Map<string, string>();
 const references = new Set<string>();
 let invalid = false;
