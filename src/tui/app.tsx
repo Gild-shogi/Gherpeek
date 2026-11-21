@@ -67,18 +67,18 @@ export function App({ browser }: { browser: ReviewBrowser }) {
   const list = <Box width={listWidth} height={listHeight} flexDirection="column" paddingX={1} overflow="hidden">
     <Text bold color="cyan" wrap="truncate-end">SPECIFICATIONS</Text>
     {state.items.slice(listStart, listStart + listSize).map(item => <Text key={item.id} inverse={item.id === state.selected} wrap="truncate-end">
-      {`${item.id === state.selected ? '>' : ' '} ${item.status.includes('STALE') ? 'STALE ' : ''}${marks[item.status.split('/')[0] ?? ''] ?? '?'}${'  '.repeat(item.depth)} ${oneLine(item.name)}`}
+      {`${item.id === state.selected ? '>' : ' '} ${item.file.state === 'stale' ? 'STALE ' : ''}${marks[item.status] ?? '?'}${'  '.repeat(item.depth)} ${oneLine(item.name)}`}
     </Text>)}
     {!state.items.length && <Text dimColor>featureファイルなし</Text>}
   </Box>;
 
   const detail = <Box width={state.pane === 'help' ? width : detailWidth} height={state.pane === 'help' ? bodyHeight : detailHeight} flexDirection="column" paddingX={1} overflow="hidden">
-    <Text bold color="cyan" wrap="truncate-end">{state.pane === 'help' ? 'HELP' : `${state.mode.toUpperCase()} ${selected?.status ?? ''}`} {offset + 1}-{Math.min(offset + pageSize, content.length)}/{content.length}</Text>
+    <Text bold color="cyan" wrap="truncate-end">{state.pane === 'help' ? 'HELP' : `${state.mode.toUpperCase()} ${selected?.status ?? ''}${selected?.file.state === 'stale' ? '/STALE' : ''}`} {offset + 1}-{Math.min(offset + pageSize, content.length)}/{content.length}</Text>
     {content.slice(offset, offset + pageSize).map((line, index) => <Text key={`${offset + index}`} wrap="truncate-end" color={line.startsWith('+ ') ? 'green' : line.startsWith('- ') ? 'red' : line.startsWith('STALE') ? 'yellow' : 'white'}>{line || ' '}</Text>)}
   </Box>;
 
   return <Box width={width} height={height} flexDirection="column" overflow="hidden">
-    <Box height={1} flexShrink={0}><Text bold color={state.errors.length ? 'yellow' : 'cyan'} wrap="truncate-end">gherpeek · {state.errors.length ? 'ERROR' : 'WATCHING'} · {state.items.filter(item => item.kind === 'scenario' && item.status.split('/')[0] !== 'unchanged').length} changed</Text></Box>
+    <Box height={1} flexShrink={0}><Text bold color={state.errors.length ? 'yellow' : 'cyan'} wrap="truncate-end">gherpeek · {state.errors.length ? 'ERROR' : 'WATCHING'} · {state.items.filter(item => item.kind === 'scenario' && item.status !== 'unchanged').length} changed</Text></Box>
     <Box height={1} flexShrink={0}><Text dimColor wrap="truncate-end">base: {browser.session.baseline.label.slice(0, 12)} · {oneLine(browser.session.workspace.root)}</Text></Box>
     <Box height={1} flexShrink={0}><Text color={state.errors.length ? 'red' : 'white'} wrap="truncate-end">{oneLine(state.errors.at(-1) ?? selected?.file.path ?? 'Waiting for .feature files')}</Text></Box>
     <Box height={bodyHeight} flexShrink={0} flexDirection={wide ? 'row' : 'column'} overflow="hidden">

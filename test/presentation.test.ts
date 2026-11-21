@@ -65,3 +65,13 @@ test('[R-VIEW-03] 改名後にStepを編集しても削除された旧Scenario�
   const retained = next.find(item => item.id === retainSelection(previous, next, selected?.id ?? null));
   expect(retained?.name).toBe('10万円以上の申請');
 });
+
+test('[R-VIEW-02] 初回から解析できないファイルの診断を重複させない', () => {
+  const invalid = file('Feature: Expense\n  Scenario: Submit\n    Given a table\n      | amount |\n      | 1 | 2 |\n');
+  if (invalid.state !== 'invalid') throw new Error('解析エラーがない');
+  const item = reviewItems([invalid])[0];
+  for (const diagnostic of invalid.errors) {
+    expect(item?.changes.filter(line => line === diagnostic)).toHaveLength(1);
+    expect(item?.current.filter(line => line === diagnostic)).toHaveLength(1);
+  }
+});

@@ -25,10 +25,10 @@ export function reviewItems(files: readonly FileReview[]): readonly ReviewItem[]
       occurrences.set(base, count + 1);
       const errors = file.state === 'ready' ? [] : file.errors;
       const notice = file.state === 'stale' ? ['STALE: 最後の正常な内容です。現在のファイルにはエラーがあります。', ...errors, ''] : errors;
-      items.push({ id: `${base}:${count}`, kind, name, depth, status: file.state === 'stale' ? `${status}/STALE` : status, file, context, current: [...notice, ...current], changes: [...notice, ...changes] });
+      items.push({ id: `${base}:${count}`, kind, name, depth, status, file, context, current: [...notice, ...current], changes: [...notice, ...changes] });
     };
     if (file.state === 'invalid') {
-      add('file', ['file'], file.path, 0, 'invalid', file.source?.split('\n') ?? [], ['解析できないため比較できません。', ...file.errors]);
+      add('file', ['file'], file.path, 0, 'invalid', file.source?.split('\n') ?? [], ['解析できないため比較できません。']);
       continue;
     }
     const diff = file.diff;
