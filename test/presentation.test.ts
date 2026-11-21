@@ -55,3 +55,13 @@ test('[R-VIEW-03] 前方への追加と一意な改名でも選択したScenario
   const renamed = reviewItems([file(inserted.replace('高額申請', '10万円以上の申請'))]);
   expect(retainSelection(next, renamed, selected.id)).toBe(renamed.find(item => item.name === '10万円以上の申請')?.id);
 });
+
+test('[R-VIEW-03] 改名後にStepを編集しても削除された旧Scenarioへ選択を移さない', () => {
+  const baseline = 'Feature: 経費申請\n  Scenario: 高額申請\n    Then 支店長が承認する\n';
+  const renamed = baseline.replace('高額申請', '10万円以上の申請');
+  const previous = reviewItems([file(renamed, baseline)]);
+  const selected = previous.find(item => item.kind === 'scenario');
+  const next = reviewItems([file(renamed.replace('支店長', '取締役'), baseline)]);
+  const retained = next.find(item => item.id === retainSelection(previous, next, selected?.id ?? null));
+  expect(retained?.name).toBe('10万円以上の申請');
+});

@@ -55,7 +55,6 @@ export function reviewItems(files: readonly FileReview[]): readonly ReviewItem[]
 }
 
 export function retainSelection(previous: readonly ReviewItem[], next: readonly ReviewItem[], selected: string | null): string | null {
-  if (next.some(item => item.id === selected)) return selected;
   const index = previous.findIndex(item => item.id === selected);
   const old = previous[index];
   const currentFile = old ? next.find(item => item.file.path === old.file.path)?.file : undefined;
@@ -66,6 +65,7 @@ export function retainSelection(previous: readonly ReviewItem[], next: readonly 
       if (target) return target.id;
     }
   }
+  if (next.some(item => item.id === selected)) return selected;
   return next[Math.max(0, Math.min(index, next.length - 1))]?.id ?? null;
 }
 
