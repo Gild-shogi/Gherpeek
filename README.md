@@ -17,6 +17,8 @@ mise exec -- pnpm start tui ./features
 
 `pnpm check` は型とReactルールとGherkin構文を検査し、実PTYを含むテストを実行してRule IDの参照も照合します。起動時のGit HEADを比較基準とし、`r` で再読み込みしても基準は変えません。Git未管理・初回コミット前の場合は空の仕様と比較します。
 
+`pnpm lint` はOxlintで `src/tui/**/*.tsx` のReact Hooks・React Compilerルールを検査します。設定は [oxlint.config.ts](oxlint.config.ts) にあり、ESLintのReact Hooks推奨ルールに対応する重大度を維持しています。CompilerルールはOxlintでは実験的です。`config`・`gating` はOxlintがコンパイラー設定・ゲーティング設定を公開しないため対象外です（[公式の対応表](https://oxc.rs/blog/2026-08-18-react-compiler-support)）。
+
 ```bash
 mise exec -- pnpm start tui . --base HEAD~1 --exclude vendor
 mise exec -- node bin/gherpeek.ts tui --help
