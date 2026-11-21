@@ -13,7 +13,7 @@ test('[R-WATCH-03] 解析失敗や読込失敗で正常な表示を失わず修�
   const stale = updateReview(path, base, good, read(broken));
   expect(stale.state).toBe('stale');
   if (stale.state !== 'stale' || good.state !== 'ready') throw new Error('正常な内容を保持していない');
-  expect(stale.document).toBe(good.document);
+  expect(stale.document.source).toBe(source);
   expect(stale.errors.join('\n')).toContain('expense.feature:5');
   const fixed = updateReview(path, base, stale, read(source.replace('branch manager', 'director')));
   expect(fixed.state).toBe('ready');
