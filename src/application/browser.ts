@@ -49,7 +49,8 @@ export class ReviewBrowser {
   }
 
   scroll(direction: number, pageSize: number, total: number): void {
-    this.publish({ ...this.snapshot, offset: Math.max(0, Math.min(this.snapshot.offset + direction * pageSize, total - pageSize)) });
+    const offset = Math.min(this.snapshot.offset, Math.max(0, total - pageSize));
+    this.publish({ ...this.snapshot, offset: Math.max(0, Math.min(offset + direction * pageSize, total - pageSize)) });
   }
 
   close(): void {
