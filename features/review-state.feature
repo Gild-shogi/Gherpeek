@@ -62,6 +62,11 @@ Feature: Scenarioのレビュー状態
       When aでレビューを確定する
       Then 一覧は空になり選択はnullになる
 
+    Example: 同名Rule追加後の保存済みScenarioの削除
+      Given Rule SameのScenario Savedをレビュー済みである
+      When Savedを削除して同名のRule Sameを2つ配置する
+      Then Savedの削除を独立した親階層で一覧に表示する
+
   Rule: R-REVIEW-07 保存状態は作業領域と比較基準とブランチが一致するときだけ復元する
     異なる比較の確認結果を混同せず、保存の破損時もレビュー作業を継続できるようにする。
 
@@ -71,3 +76,10 @@ Feature: Scenarioのレビュー状態
       Then ブランチAのレビューを引き継がない
       When 元のブランチAと比較基準に戻る
       Then 保存したレビューを復元する
+
+    Example: 異なる比較基準の同時保存
+      Given 同じ作業領域で基準Aのレビュー状態を保存中である
+      When 別のTUIで基準Bのレビュー状態を保存する
+      Then 保存競合を通知して既存のレビュー状態を上書きしない
+      When 基準Aの保存完了後に基準Bを再保存する
+      Then 基準Aと基準Bのレビュー状態を両方復元できる

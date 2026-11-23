@@ -1,7 +1,8 @@
 import { expect, test } from 'vitest';
 import { retainSelection, reviewItems } from '../src/application/presentation.ts';
-import { updateReview } from '../src/application/review.ts';
+import { updateReview, withReviews } from '../src/application/review.ts';
 import { parseGherkin } from '../src/infrastructure/gherkin/parse.ts';
+import { createSnapshot } from '../src/core/snapshot.ts';
 
 function file(source: string, before = '') {
   return updateReview('expense.feature', before ? parseGherkin('expense.feature', before) : null, undefined, {
@@ -17,6 +18,19 @@ test('[R-VIEW-01] Feature・空のRule・Scenarioを階層と変更種別付き�
     ['rule', '承認権限', 2, 'added'],
     ['rule', '通常申請', 2, 'added'],
     ['scenario', '高額申請', 3, 'added'],
+  ]);
+});
+
+test('[R-REVIEW-06] 同名Ruleが複数になっても保存済みScenarioの削除を一覧に残す', () => {
+  const before = file('Feature: Example\n  Rule: Same\n    Scenario: Saved\n      Given saved\n');
+  if (before.state !== 'ready') throw new Error('missing file');
+  const change = before.scenarios[0]?.diff;
+  if (!change || !('after' in change)) throw new Error('missing scenario');
+  const record = { kind: 'present' as const, snapshot: createSnapshot(change.after) };
+  const current = file('Feature: Example\n  Rule: Same\n    Scenario: First\n      Given first\n  Rule: Same\n    Scenario: Second\n      Given second\n');
+  const items = reviewItems([withReviews(current, [record])]);
+  expect(items.filter(item => item.kind === 'scenario').map(item => [item.name, item.reviewState])).toEqual([
+    ['First', 'unreviewed'], ['Second', 'unreviewed'], ['Saved', 'deleted'],
   ]);
 });
 

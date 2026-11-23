@@ -56,7 +56,10 @@ export function reviewItems(files: readonly FileReview[]): readonly ReviewItem[]
     const rules = [...feature.rules];
     for (const review of file.scenarios) {
       const context = 'after' in review.diff ? review.diff.after : review.diff.before;
-      if (context.rule && !rules.some(rule => ('after' in rule ? rule.after : rule.before).name === context.rule?.name)) {
+      if (context.rule && !rules.some(rule => {
+        const value = 'after' in rule ? rule.after : rule.before;
+        return value === context.rule || value.name === context.rule?.name && rules.filter(candidate => ('after' in candidate ? candidate.after : candidate.before).name === value.name).length === 1;
+      })) {
         rules.push({ kind: 'deleted', before: context.rule, fields: [], scenarios: [] });
       }
     }
