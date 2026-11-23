@@ -36,6 +36,16 @@ Feature: Scenarioのレビュー状態
       When uでレビューを解除する
       Then 保存レコードが削除され起動時の比較基準との差分になる
 
+    Example: 同名Scenarioの個別の削除確認
+      Given 同名でStep列がfirstとsecondのScenarioを両方削除している
+      When secondの削除だけを確認する
+      Then firstはdeletedのままsecondだけがreviewedになる
+
+    Example: 識別できない削除の確定
+      Given 同名で同じStep列のScenarioを両方削除している
+      When 片方の削除を確定しようとする
+      Then 一意に識別できない理由を通知してレビュー状態を変更しない
+
   Rule: R-REVIEW-05 構文エラーのあるファイルはレビュー確定できない
     最後の正常な内容への確認を現在の壊れた仕様への確認として保存しない。
 

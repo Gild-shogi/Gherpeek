@@ -192,6 +192,7 @@ test('[R-REVIEW-03] 同名Scenarioの追加確定で別Scenarioの削除を確�
 test.each([
   { name: '同名Rule', source: 'Feature: Example\n  Rule: Same\n    Scenario: First\n      Given first\n  Rule: Same\n    Scenario: Second\n      Given second\n', deleted: false },
   { name: '同名かつ同Step列', source: 'Feature: Example\n  Scenario: Same\n    Given same\n  Scenario: Same\n    Given same\n', deleted: false },
+  { name: '削除済みの同名かつ同Step列', source: 'Feature: Example\n  Scenario: Same\n    Given same\n  Scenario: Same\n    Given same\n', deleted: true },
   { name: '同名かつ空Step列', source: 'Feature: Example\n  Scenario: Same\n  Scenario: Same\n', deleted: false },
   { name: '削除済みの同名Rule', source: 'Feature: Example\n  Rule: Same\n    Scenario: First\n      Given first\n  Rule: Same\n    Scenario: Second\n      Given second\n', deleted: true },
 ])('[R-REVIEW-01] $name の曖昧なScenarioは確定を繰り返しても保存・削除項目を増やさない', async ({ source, deleted }) => {

@@ -47,6 +47,29 @@ test('[R-REVIEW-04] 削除の確認後の再追加を未確認にし基準にな
   expect(reviewScenarios(diffDocuments(document([]), document([])), [{ ...record, kind: 'present' }])[0]?.state).toBe('deleted');
 });
 
+test('[R-REVIEW-04] 同名Scenarioの削除確認を別のStep列の削除へ適用しない', () => {
+  const base = document([scenario('Same', [step('first')]), scenario('Same', [step('second')])]);
+  const second = matchScenarios(document([]), base)[1];
+  if (!second || second.kind !== 'added') throw new Error('missing scenario');
+  const record = { kind: 'deleted' as const, snapshot: createSnapshot(second.after) };
+  const reviews = reviewScenarios(diffDocuments(base, document([])), [record]);
+  expect(reviews.map(review => ({
+    text: 'before' in review.diff ? review.diff.before.scenario.steps[0]?.text : null,
+    state: review.state,
+  }))).toEqual([{ text: 'first', state: 'deleted' }, { text: 'second', state: 'reviewed' }]);
+});
+
+test('[R-REVIEW-04] 残存する同名Scenarioのレビューで別の削除を隠さない', () => {
+  const first = scenario('Same', [step('first')]);
+  const base = document([first, scenario('Same', [step('second')])]);
+  const record = { kind: 'present' as const, snapshot: createSnapshot(context(base)) };
+  const reviews = reviewScenarios(diffDocuments(base, document([first])), [record]);
+  expect(reviews.map(review => ({
+    text: ('after' in review.diff ? review.diff.after : review.diff.before).scenario.steps[0]?.text,
+    state: review.state,
+  }))).toEqual([{ text: 'first', state: 'reviewed' }, { text: 'second', state: 'deleted' }]);
+});
+
 test('[R-REVIEW-03] 同名Scenarioの片方だけStep列で対応付く場合にレビューを共有しない', () => {
   const base = document([scenario('Old', [step('unique')])]);
   const record = { kind: 'present' as const, snapshot: createSnapshot(context(base)) };

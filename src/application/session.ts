@@ -97,7 +97,9 @@ export class ReviewSession {
     if (!file || file.state !== 'ready') return 'STALE / INVALID のファイルはレビュー確定できません。';
     if (!file.scenarios.includes(target)) return '対象が更新されました。選択し直してください。';
     const context = 'after' in target.diff ? target.diff.after : target.diff.before;
-    if (!isIdentifiableScenario(context, target.diff.kind === 'deleted' ? null : file.document)) return 'Scenarioを一意に識別できないためレビュー確定できません。';
+    const candidates = file.scenarios.flatMap(review => (review.diff.kind === 'deleted') === (target.diff.kind === 'deleted')
+      ? ['after' in review.diff ? review.diff.after : review.diff.before] : []);
+    if (!isIdentifiableScenario(context, candidates)) return 'Scenarioを一意に識別できないためレビュー確定できません。';
     const original = [...file.diff.feature?.scenarios ?? [], ...file.diff.feature?.rules.flatMap(rule => rule.scenarios) ?? []].find(change =>
       'after' in target.diff ? 'after' in change && change.after.scenario === target.diff.after.scenario
         : 'before' in change && change.before.scenario === target.diff.before.scenario);

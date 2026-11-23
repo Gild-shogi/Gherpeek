@@ -25,12 +25,9 @@ function scopedKey(context: ScenarioContext, content: unknown): string | null {
   return JSON.stringify([context.filePath, context.feature.name, context.rule?.name ?? null, content]);
 }
 
-export function isIdentifiableScenario(context: ScenarioContext, current: ReviewDocument | null): boolean {
+export function isIdentifiableScenario(context: ScenarioContext, contexts: readonly ScenarioContext[]): boolean {
   const name = scopedKey(context, context.scenario.name);
   if (name === null) return false;
-  if (current === null) return true;
-  const contexts = matchScenarios({ filePath: current.filePath, source: '', feature: null }, current)
-    .flatMap(pair => pair.kind === 'added' ? [pair.after] : []);
   if (contexts.filter(candidate => scopedKey(candidate, candidate.scenario.name) === name).length === 1) return true;
   if (!context.scenario.steps.length) return false;
   const steps = scopedKey(context, context.scenario.steps.map(stepValue));
@@ -62,6 +59,11 @@ export function reviewScenarios(diff: DocumentDiff, records: readonly ReviewReco
   const renamed = pairUnique(named.deleted, named.added, value => value.record?.kind === 'deleted' || !value.context.scenario.steps.length
     ? null : scopedKey(value.context, value.context.scenario.steps.map(stepValue)));
   const matches = [...named.matched, ...renamed.matched];
+  const deleted = original.filter(change => change.kind === 'deleted').map(change => ({ context: change.before, record: null as ReviewRecord | null }));
+  const deletedNamed = pairUnique(old.filter(record => !matches.some(pair => pair.before.record === record)).map(record => ({ context: record.snapshot, record })), deleted, value => scopedKey(value.context, value.context.scenario.name));
+  const deletedSteps = pairUnique(deletedNamed.deleted, deletedNamed.added, value => value.context.scenario.steps.length
+    ? scopedKey(value.context, [value.context.scenario.name, value.context.scenario.steps.map(stepValue)]) : null);
+  const deletedMatches = [...deletedNamed.matched, ...deletedSteps.matched];
   const used = new Set<ReviewRecord>();
   const result = original.flatMap((change): ScenarioReview[] => {
     const context = 'after' in change ? change.after : change.before;
@@ -73,10 +75,10 @@ export function reviewScenarios(diff: DocumentDiff, records: readonly ReviewReco
       return [{ diff: effective, state: effective.kind === 'unchanged' ? 'reviewed' : 'changed-again', record }];
     }
     if (change.kind === 'deleted') {
-      if (old.some(record => record.baselineKey === snapshotKey(context) && snapshotKey(record.snapshot) !== snapshotKey(context))) return [];
-      if (matches.some(pair => snapshotKey(pair.before.context) === snapshotKey(context))) return [];
-      const candidates = old.filter(record => !used.has(record) && snapshotKey(record.snapshot) === snapshotKey(context));
-      const previous = candidates.length === 1 ? candidates[0] : undefined;
+      const uniqueBaseline = original.filter(candidate => 'before' in candidate && snapshotKey(candidate.before) === snapshotKey(context)).length === 1;
+      if (uniqueBaseline && old.some(record => record.baselineKey === snapshotKey(context) && snapshotKey(record.snapshot) !== snapshotKey(context))) return [];
+      if (uniqueBaseline && matches.some(pair => snapshotKey(pair.before.context) === snapshotKey(context))) return [];
+      const previous = deletedMatches.find(pair => pair.after.context === context)?.before.record;
       if (previous) {
         used.add(previous);
         return [{ diff: compare(previous.snapshot, null), state: previous.kind === 'deleted' ? 'reviewed' : 'deleted', record: previous }];
