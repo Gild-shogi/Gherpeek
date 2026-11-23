@@ -1,7 +1,7 @@
 import type { ScenarioReview, ReviewState } from '../core/snapshot.ts';
 import { matchScenarios, type ScenarioContext } from '../core/identity.ts';
 import type { ScenarioDiff, ScenarioField } from '../core/diff.ts';
-import type { Background, Metadata, Scenario, Step } from '../core/model.ts';
+import type { Background, Metadata, Rule, Scenario, Step } from '../core/model.ts';
 import type { FileReview } from './review.ts';
 
 export type ReviewItem = Readonly<{
@@ -53,14 +53,20 @@ export function reviewItems(files: readonly FileReview[]): readonly ReviewItem[]
       const context = 'after' in review.diff ? review.diff.after : review.diff.before;
       if (!context.rule) scenarioItem(review, 2);
     }
+    const parentRule = (review: ScenarioReview): Rule | null => {
+      const context = 'after' in review.diff ? review.diff.after : review.diff.before;
+      return 'after' in review.diff
+        ? file.document.feature?.children.find((child): child is Rule => child.kind === 'rule' && child.scenarios.includes(context.scenario)) ?? context.rule
+        : context.rule;
+    };
     const rules = [...feature.rules];
     for (const review of file.scenarios) {
-      const context = 'after' in review.diff ? review.diff.after : review.diff.before;
-      if (context.rule && !rules.some(rule => {
+      const parent = parentRule(review);
+      if (parent && !rules.some(rule => {
         const value = 'after' in rule ? rule.after : rule.before;
-        return value === context.rule || value.name === context.rule?.name && rules.filter(candidate => ('after' in candidate ? candidate.after : candidate.before).name === value.name).length === 1;
+        return value === parent || value.name === parent.name && rules.filter(candidate => ('after' in candidate ? candidate.after : candidate.before).name === value.name).length === 1;
       })) {
-        rules.push({ kind: 'deleted', before: context.rule, fields: [], scenarios: [] });
+        rules.push({ kind: 'deleted', before: parent, fields: [], scenarios: [] });
       }
     }
     for (const rule of rules) {
@@ -68,8 +74,8 @@ export function reviewItems(files: readonly FileReview[]): readonly ReviewItem[]
       const identity = 'before' in rule ? rule.before : rule.after;
       add('rule', ['rule', identity.name], value.name, 2, rule.kind, metadataLines(value, value.background), compareLines('before' in rule ? metadataLines(rule.before, rule.before.background) : null, 'after' in rule ? metadataLines(rule.after, rule.after.background) : null, rule.fields.length === 0 && rule.kind === 'unchanged'));
       for (const review of file.scenarios) {
-        const context = 'after' in review.diff ? review.diff.after : review.diff.before;
-        if (context.rule && (context.rule === value || context.rule.name === value.name && rules.filter(candidate => ('after' in candidate ? candidate.after : candidate.before).name === value.name).length === 1)) scenarioItem(review, 3);
+        const parent = parentRule(review);
+        if (parent && (parent === value || parent.name === value.name && rules.filter(candidate => ('after' in candidate ? candidate.after : candidate.before).name === value.name).length === 1)) scenarioItem(review, 3);
       }
     }
   }

@@ -105,6 +105,11 @@ Feature: Scenarioのレビュー状態
       When Savedを削除して同名のRule Sameを2つ配置する
       Then Savedの削除を独立した親階層で一覧に表示する
 
+    Example: 同名Rule整理後のレビュー確定
+      Given 比較基準の同名Ruleを作業側で1つに整理している
+      When 残ったScenarioをレビュー確定する
+      Then 現在のRuleの配下に表示し削除扱いの親を追加しない
+
   Rule: R-REVIEW-07 保存状態は作業領域と比較基準とブランチが一致するときだけ復元する
     異なる比較の確認結果を混同せず、保存の破損時もレビュー作業を継続できるようにする。
 

@@ -34,6 +34,18 @@ test('[R-REVIEW-06] 同名Ruleが複数になっても保存済みScenarioの削
   ]);
 });
 
+test('[R-REVIEW-06] 同名Ruleを整理した後の確定Scenarioを実在するRuleの配下へ表示する', () => {
+  const base = 'Feature: Example\n  Rule: Same\n    Scenario: First\n      Given first\n  Rule: Same\n    Scenario: Second\n      Given second\n';
+  const current = file('Feature: Example\n  Rule: Same\n    Scenario: First\n      Given first\n', base);
+  if (current.state !== 'ready') throw new Error('missing file');
+  const target = current.scenarios.find(review => 'after' in review.diff && review.diff.after.scenario.name === 'First');
+  if (!target || !('after' in target.diff)) throw new Error('missing scenario');
+  const record = { kind: 'present' as const, snapshot: createSnapshot(target.diff.after) };
+  const items = reviewItems([withReviews(current, [record])]);
+  const selected = items.findIndex(item => item.name === 'First' && item.reviewState === 'reviewed');
+  expect(items[selected - 1]).toMatchObject({ kind: 'rule', name: 'Same', status: 'added' });
+});
+
 test('[R-VIEW-02] Step・タグ・具体例・引数と共有前提の変更前後を確認できる', () => {
   const before = `Feature: 経費申請
   Background: ログイン
