@@ -61,14 +61,15 @@ export function pairUnique<T>(before: readonly T[], after: readonly T[], key: (v
   const matchedBefore = new Set<T>();
   const matchedAfter = new Set<T>();
   for (const [name, values] of oldGroups) {
-    const candidates = newGroups.get(name);
-    const previous = values[0];
-    const current = candidates?.[0];
-    if (values.length !== 1 || candidates?.length !== 1 || previous === undefined || current === undefined) continue;
-    if (canMatch && !canMatch(previous, current)) continue;
-    matched.push({ kind: 'matched', before: previous, after: current });
-    matchedBefore.add(previous);
-    matchedAfter.add(current);
+    const candidates = newGroups.get(name) ?? [];
+    for (const previous of values) {
+      const eligible = candidates.filter(current => canMatch?.(previous, current) ?? true);
+      const current = eligible.length === 1 ? eligible[0] : undefined;
+      if (current === undefined || values.filter(value => canMatch?.(value, current) ?? true).length !== 1) continue;
+      matched.push({ kind: 'matched', before: previous, after: current });
+      matchedBefore.add(previous);
+      matchedAfter.add(current);
+    }
   }
   return { matched, deleted: before.filter(value => !matchedBefore.has(value)), added: after.filter(value => !matchedAfter.has(value)) };
 }

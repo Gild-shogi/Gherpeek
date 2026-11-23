@@ -18,6 +18,11 @@ Feature: Scenarioのレビュー状態
       When 承認者を部長に戻す
       Then reviewedに戻る
 
+    Example: 他のScenarioの復帰
+      Given 基準のAとBが同じStep列を持ちCだけを追加として明示確認している
+      When Bを再追加する
+      Then 内容不変のCはreviewedを保ち二重表示されない
+
   Rule: R-REVIEW-03 一意なStep列による改名だけをレビューに対応付ける
     曖昧な対応付けによる確認漏れを避けるため、空のStep列や複数候補を改名と推測しない。比較基準で別Scenarioとの対応が確定した項目を、保存レコードの改名先にしない。
 
@@ -57,6 +62,17 @@ Feature: Scenarioのレビュー状態
       Given 同名でStep列がfirstとsecondのうちsecondだけを削除している
       When secondの削除を確認する
       Then firstはunchangedのままsecondの削除だけがreviewedになる
+
+    Example: 同名の削除確認と現在の確認の共存
+      Given 基準はA(x)とA(y)で現在はA(x)とB(x)である
+      When 削除扱いのA(x)を確認して追加扱いのA(x)も確認する
+      Then 現在のA(x)と削除確認の両方がreviewedになる
+      And A(y)の削除とB(x)の追加は未確認として残る
+
+    Example: 同名の削除確認後の個別の再追加
+      Given 同名でStep列がfirstとsecondの削除を両方確認している
+      When firstだけを再追加する
+      Then firstはchanged-againになりsecondの削除はreviewedを保つ
 
     Example: 識別できない削除の確定
       Given 同名で同じStep列のScenarioを両方削除している
