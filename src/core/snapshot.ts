@@ -17,7 +17,7 @@ export function createSnapshot(context: ScenarioContext): ScenarioSnapshot {
 }
 
 export function snapshotKey(context: ScenarioContext): string {
-  return JSON.stringify([context.filePath, context.feature.name, context.rule?.name ?? null, context.scenario.name]);
+  return JSON.stringify([context.filePath, context.feature.name, context.rule?.name ?? null, context.scenario.name, context.scenario.steps.map(stepValue)]);
 }
 
 function scopedKey(context: ScenarioContext, content: unknown): string | null {

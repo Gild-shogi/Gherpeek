@@ -161,6 +161,36 @@ test('改名を確定後にStepを再編集しても旧名の削除を再浮上�
   } finally { await session?.close(); await rm(root, { recursive: true, force: true }); }
 });
 
+test('[R-REVIEW-03] 同名Scenarioの改名元を再確定後も保持し別の削除を隠さない', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'gherpeek-review-origin-'));
+  let session: ReviewSession | undefined;
+  try {
+    const base = 'Feature: Example\n  Scenario: Same\n    Given first\n  Scenario: Same\n    Given second\n';
+    const path = join(root, 'example.feature');
+    const renamed = base.replace('Scenario: Same', 'Scenario: Renamed');
+    await writeFile(path, renamed);
+    session = await ReviewSession.open(await Workspace.open(root, []), { label: 'base', sources: new Map([['example.feature', base]]) });
+    const confirm = async () => {
+      const file = session!.getSnapshot().files[0];
+      if (!file || file.state !== 'ready') throw new Error('missing file');
+      const target = file.scenarios.find(review => 'after' in review.diff && review.diff.after.scenario.name === 'Renamed');
+      if (!target) throw new Error('missing renamed scenario');
+      await session!.markReviewed(file.path, target);
+    };
+    await confirm();
+    await writeFile(path, renamed.replace('Given first', 'Given edited'));
+    await session.reload();
+    await confirm();
+    await writeFile(path, 'Feature: Example\n  Scenario: Renamed\n    Given edited again\n');
+    await session.reload();
+    const file = session.getSnapshot().files[0];
+    expect(file && file.state === 'ready' ? file.scenarios.map(review => ({
+      text: ('after' in review.diff ? review.diff.after : review.diff.before).scenario.steps[0]?.text,
+      state: review.state,
+    })) : []).toEqual([{ text: 'second', state: 'deleted' }, { text: 'edited again', state: 'changed-again' }]);
+  } finally { await session?.close(); await rm(root, { recursive: true, force: true }); }
+});
+
 test('[R-REVIEW-03] 同名Scenarioの追加確定で別Scenarioの削除を確認済みにしない', async () => {
   const root = await mkdtemp(join(tmpdir(), 'gherpeek-same-name-'));
   let session: ReviewSession | undefined;
@@ -232,7 +262,7 @@ test('[R-REVIEW-04] 未レビューScenarioの解除では永続化しない', a
   } finally { await session?.close(); await rm(root, { recursive: true, force: true }); }
 });
 
-test.each([false, true])('[R-REVIEW-04] 削除済み=%s の追加ファイルは実際の削除時だけ最後のレビュー解除で一覧から消す', async deleted => {
+test.each(['deleted', 'comment', 'empty'])('[R-REVIEW-04] %s の追加ファイルは実際の削除時だけ最後のレビュー解除で一覧から消す', async state => {
   const root = await mkdtemp(join(tmpdir(), 'gherpeek-unmark-file-'));
   let session: ReviewSession | undefined;
   try {
@@ -242,15 +272,16 @@ test.each([false, true])('[R-REVIEW-04] 削除済み=%s の追加ファイルは
     let file = session.getSnapshot().files[0];
     if (!file || file.state !== 'ready') throw new Error('missing file');
     await session.markReviewed(file.path, file.scenarios[0]!);
-    if (deleted) await rm(path);
-    else await writeFile(path, '# Keep this file\n');
+    const source = state === 'comment' ? '# Keep this file\n' : '';
+    if (state === 'deleted') await rm(path);
+    else await writeFile(path, source);
     await session.reload();
     file = session.getSnapshot().files[0];
     if (!file || file.state !== 'ready') throw new Error('missing file');
     expect(file.scenarios[0]?.state).toBe('deleted');
     await session.unmarkReviewed(file.path, file.scenarios[0]!);
-    if (deleted) expect(session.getSnapshot().files).toEqual([]);
-    else expect(session.getSnapshot().files).toMatchObject([{ path: 'example.feature', document: { source: '# Keep this file\n', feature: null }, scenarios: [] }]);
+    if (state === 'deleted') expect(session.getSnapshot().files).toEqual([]);
+    else expect(session.getSnapshot().files).toMatchObject([{ path: 'example.feature', document: { source, feature: null }, scenarios: [] }]);
   } finally { await session?.close(); await rm(root, { recursive: true, force: true }); }
 });
 

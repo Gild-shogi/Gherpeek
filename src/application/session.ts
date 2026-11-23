@@ -116,7 +116,7 @@ export class ReviewSession {
     if (!file || file.state === 'invalid' || !file.scenarios.includes(target)) return '対象が更新されました。選択し直してください。';
     if (target.record === null) return 'レビュー済みではありません。';
     this.records = this.records.filter(record => record !== target.record);
-    if (!this.bases.has(path) && file.document.source === '' && file.document.feature === null && !this.records.some(record => record.snapshot.filePath === path)) this.files.delete(path);
+    if (!this.bases.has(path) && file.state === 'ready' && file.presence === 'deleted' && !this.records.some(record => record.snapshot.filePath === path)) this.files.delete(path);
     this.publish();
     await this.persist();
     return null;

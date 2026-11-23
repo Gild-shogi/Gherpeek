@@ -3,8 +3,8 @@ import { diffDocuments, type DocumentDiff } from '../core/diff.ts';
 import type { ParseResult, ReviewDocument } from '../core/model.ts';
 
 export type FileReview = Readonly<{ path: string }> & (
-  | Readonly<{ state: 'ready'; document: ReviewDocument; diff: DocumentDiff; scenarios: readonly ScenarioReview[] }>
-  | Readonly<{ state: 'stale'; document: ReviewDocument; diff: DocumentDiff; scenarios: readonly ScenarioReview[]; errors: readonly string[] }>
+  | Readonly<{ state: 'ready'; presence: 'present' | 'deleted'; document: ReviewDocument; diff: DocumentDiff; scenarios: readonly ScenarioReview[] }>
+  | Readonly<{ state: 'stale'; presence: 'present' | 'deleted'; document: ReviewDocument; diff: DocumentDiff; scenarios: readonly ScenarioReview[]; errors: readonly string[] }>
   | Readonly<{ state: 'invalid'; errors: readonly string[]; source: string | null }>
 );
 
@@ -28,10 +28,10 @@ export function updateReview(path: string, baseline: ParseResult | null, previou
   if (update.kind === 'parsed' && update.result.ok) {
     const document = update.result.document;
     const diff = diffDocuments(baseline?.document ?? empty, document);
-    return { path, state: 'ready', document, diff, scenarios: reviewScenarios(diff, []) };
+    return { path, state: 'ready', presence: 'present', document, diff, scenarios: reviewScenarios(diff, []) };
   }
   const diff = diffDocuments(baseline?.document ?? empty, empty);
-  return { path, state: 'ready', document: empty, diff, scenarios: reviewScenarios(diff, []) };
+  return { path, state: 'ready', presence: 'deleted', document: empty, diff, scenarios: reviewScenarios(diff, []) };
 }
 
 export function withReviews(file: FileReview, records: readonly ReviewRecord[]): FileReview {

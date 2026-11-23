@@ -26,6 +26,13 @@ Feature: Scenarioのレビュー状態
       When 名前だけを送信に変更する
       Then changed-againになりScenario名の差分が表示される
 
+    Example: 同名Scenarioの改名確定後のStep変更
+      Given 同名でStep列がfirstとsecondのScenarioがある
+      And firstをRenamedに改名してレビューを確定している
+      When RenamedのStepをeditedに変えて再確定してからedited againに変える
+      And secondのScenarioを削除する
+      Then Renamedはchanged-againでsecondの削除だけがdeletedになる
+
   Rule: R-REVIEW-04 削除確認と再追加を区別する
     削除への確認は再追加への確認を意味しない。解除すると起動時の比較基準に戻る。
 
@@ -45,6 +52,11 @@ Feature: Scenarioのレビュー状態
       Given 同名で同じStep列のScenarioを両方削除している
       When 片方の削除を確定しようとする
       Then 一意に識別できない理由を通知してレビュー状態を変更しない
+
+    Example: 空ファイルのレビュー解除
+      Given 比較基準にないScenarioをレビュー確定後にファイルを0バイトにしている
+      When 最後のレビューを解除する
+      Then 実在する空ファイルを通常一覧に残す
 
   Rule: R-REVIEW-05 構文エラーのあるファイルはレビュー確定できない
     最後の正常な内容への確認を現在の壊れた仕様への確認として保存しない。
@@ -83,3 +95,10 @@ Feature: Scenarioのレビュー状態
       Then 保存競合を通知して既存のレビュー状態を上書きしない
       When 基準Aの保存完了後に基準Bを再保存する
       Then 基準Aと基準Bのレビュー状態を両方復元できる
+
+    Example: 同じスコープの古い状態からの保存
+      Given 同じ作業領域と比較基準を2つのTUIで読み込んでいる
+      And 一方のTUIでScenario Aのレビューを保存している
+      When もう一方のTUIでScenario Bのレビューを保存する
+      Then 保存競合を通知してAのレビューを保持する
+      And 再起動して最新状態を読み込むまで保存で上書きしない
