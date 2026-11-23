@@ -38,19 +38,31 @@ export class ReviewStore {
 
   save(records: readonly ReviewRecord[]): Promise<void> {
     const next = this.writes.then(async () => {
-      let state: StoredState;
-      try { state = await this.read(); } catch (error) {
-        if (!(error instanceof SyntaxError || error instanceof InvalidReviewState)) throw error;
-        state = { schemaVersion: 1, buckets: {} };
-      }
-      state.buckets[this.scope] = records;
       await mkdir(dirname(this.path), { recursive: true });
-      const temporary = `${this.path}.${randomUUID()}.tmp`;
+      const lock = `${this.path}.lock`;
+      try { await writeFile(lock, '', { mode: 0o600, flag: 'wx' }); }
+      catch (error) {
+        if (error instanceof Error && 'code' in error && error.code === 'EEXIST') {
+          throw new Error(`レビュー状態は別のプロセスが保存中です。終了後も続く場合は、全TUIを終了して ${lock} を削除してください。`, { cause: error });
+        }
+        throw error;
+      }
       try {
-        await writeFile(temporary, JSON.stringify(state), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
-        await rename(temporary, this.path);
+        let state: StoredState;
+        try { state = await this.read(); } catch (error) {
+          if (!(error instanceof SyntaxError || error instanceof InvalidReviewState)) throw error;
+          state = { schemaVersion: 1, buckets: {} };
+        }
+        state.buckets[this.scope] = records;
+        const temporary = `${this.path}.${randomUUID()}.tmp`;
+        try {
+          await writeFile(temporary, JSON.stringify(state), { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+          await rename(temporary, this.path);
+        } finally {
+          await unlink(temporary).catch(error => { if (!missing(error)) throw error; });
+        }
       } finally {
-        await unlink(temporary).catch(error => { if (!missing(error)) throw error; });
+        await unlink(lock);
       }
     });
     this.writes = next.catch(() => {});

@@ -29,7 +29,7 @@ Gitは `git rev-parse --git-path gherpeek/review-state.json` を使い、linked 
 
 保存ファイルは `schemaVersion: 1` とスコープ別bucketsを持ちます。スコープは実パスのworkspaceRoot、baseline.label、ブランチ識別情報です。ブランチ名、detached時のOID、unborn時のブランチ名を区別します。比較基準・ブランチが変われば別バケットを使用し、元に戻れば以前のバケットを再利用します。
 
-同一ディレクトリへ排他的に一時ファイルを作り、renameで置換します。SessionとStoreの各保存要求は順序を維持し、終了時は保存完了を待ちます。破損JSON・未知schema・不正構造は警告して空で継続します。I/Oエラーを破損とみなして既存バケットを上書きしません。保存失敗は画面へ通知し、次の操作で再試行します。
+同一ディレクトリへ排他的に一時ファイルを作り、renameで置換します。読み取りから置換までは保存先の `.lock` ファイルでプロセス間排他し、競合は保存失敗として通知します。SessionとStoreの各保存要求は順序を維持し、終了時は保存完了を待ちます。破損JSON・未知schema・不正構造は警告して空で継続します。I/Oエラーを破損とみなして既存バケットを上書きしません。保存失敗は画面へ通知し、次の操作で再試行します。異常終了後にロックが残った場合は、すべてのTUIを終了してから通知に示したロックを削除します。
 
 ## 表示と操作
 
@@ -43,4 +43,4 @@ Gitは `git rev-parse --git-path gherpeek/review-state.json` を使い、linked 
 
 Coreで再変更・復帰・親コンテキスト・改名・削除を、実ファイルと一時Gitで保存先・スコープ・破損復旧・順序を、Applicationで確定禁止・選択・警告と復旧を検証します。実PTYは既存の40・60・100列に加え、a/u/f・再起動復元・再変更・STALE確定禁止・削除確認を操作します。記録は `.artifacts/phase2/phase3-*.{txt,ansi,svg}` に保存します。
 
-`pnpm check` は型検査・Lint・全85テスト（実PTY 4件）・仕様検査を通過し、`pnpm specs` は全31 Rulesで未参照0件でした。詳細は `docs/tdd.md` に記載しています。tmux・Orca連携、仕様ファイルの書き換え、外部配布、コミットは対象に含めません。
+`pnpm check` は型検査・Lint・全90テスト（実PTY 4件）・仕様検査を通過し、`pnpm specs` は全31 Rulesで未参照0件でした。詳細は `docs/tdd.md` に記載しています。tmux・Orca連携、仕様ファイルの書き換え、外部配布、コミットは対象に含めません。

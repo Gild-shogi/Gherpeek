@@ -2,7 +2,8 @@ import { execFileSync } from 'node:child_process';
 import { mkdtemp, realpath, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, onTestFinished, test } from 'vitest';
+import * as fs from 'node:fs/promises';
+import { expect, onTestFinished, test, vi } from 'vitest';
 import { ReviewStore } from '../src/infrastructure/storage/review-store.ts';
 import { createSnapshot } from '../src/core/snapshot.ts';
 import { matchScenarios } from '../src/core/identity.ts';
@@ -62,6 +63,35 @@ test('連続保存は最後の操作を保持し失敗後も保存を再試行�
   await rm(blocked);
   await failing.save(records);
   expect((await failing.load()).records).toEqual(records);
+});
+
+test('[R-REVIEW-07] 別スコープの同時保存は競合を通知し既存の確認を失わない', async () => {
+  const { root, records } = await fixture();
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  const entered = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const pending = vi.fn(fs.rename).mockImplementationOnce(async (...args) => {
+    entered.resolve();
+    await release.promise;
+    await fs.rename(...args);
+  });
+  vi.resetModules();
+  vi.doMock('node:fs/promises', () => ({ ...fs, rename: pending }));
+  onTestFinished(() => { vi.doUnmock('node:fs/promises'); vi.resetModules(); });
+  const { ReviewStore: ConcurrentStore } = await import('../src/infrastructure/storage/review-store.ts');
+  const first = await ConcurrentStore.open(root, 'first');
+  const second = await ConcurrentStore.open(root, 'second');
+  const saving = first.save(records);
+  try {
+    await entered.promise;
+    await expect(second.save(records)).rejects.toThrow();
+  } finally {
+    release.resolve();
+    await saving;
+  }
+  await second.save(records);
+  expect((await first.load()).records).toEqual(records);
+  expect((await second.load()).records).toEqual(records);
 });
 
 test('linked worktreeは主worktreeと異なる保存領域を使う', async () => {
