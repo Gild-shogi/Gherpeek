@@ -47,4 +47,4 @@ Gitは `git rev-parse --git-path gherpeek/review-state.json` を使い、linked 
 
 Coreで再変更・復帰・親コンテキスト・改名・削除を、実ファイルと一時Gitで保存先・スコープ・破損復旧・順序を、Applicationで確定禁止・選択・警告と復旧を検証します。実PTYは既存の40・60・100列に加え、a/u/f・再起動復元・再変更・STALE確定禁止・削除確認を操作します。記録は `.artifacts/phase2/phase3-*.{txt,ansi,svg}` に保存します。
 
-`pnpm check` は型検査・Lint・全96テスト（実PTY 4件）・仕様検査を通過し、`pnpm specs` は全31 Rulesで未参照0件でした。詳細は `docs/tdd.md` に記載しています。tmux・Orca連携、仕様ファイルの書き換え、外部配布、コミットは対象に含めません。
+`pnpm check` は型検査・Lint・全100テスト（実PTY 4件）・仕様検査を通過し、`pnpm specs` は全31 Rulesで未参照0件でした。詳細は `docs/tdd.md` に記載しています。tmux・Orca連携、仕様ファイルの書き換え、外部配布、コミットは対象に含めません。
