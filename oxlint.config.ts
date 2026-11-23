@@ -1,0 +1,25 @@
+import { defineConfig } from 'oxlint';
+
+export default defineConfig({
+  categories: { correctness: 'off' },
+  plugins: ['react'],
+  overrides: [{
+    files: ['src/tui/**/*.tsx'],
+    rules: {
+      'react/rules-of-hooks': 'error',
+      'react/exhaustive-deps': 'warn',
+      'react/static-components': 'error',
+      'react/use-memo': 'error',
+      'react/preserve-manual-memoization': 'error',
+      'react/incompatible-library': 'warn',
+      'react/immutability': 'error',
+      'react/globals': 'error',
+      'react/refs': 'error',
+      'react/set-state-in-effect': 'error',
+      'react/error-boundaries': 'error',
+      'react/purity': 'error',
+      'react/set-state-in-render': 'error',
+      'react/unsupported-syntax': 'warn',
+    },
+  }],
+});
