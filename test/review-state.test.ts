@@ -80,3 +80,32 @@ test('[R-REVIEW-03] 同名Scenarioの片方だけStep列で対応付く場合に
     { state: 'unreviewed', record: null },
   ]);
 });
+
+test('[R-REVIEW-03] 基準で別のScenarioと対応済みの項目をレビューの改名先にしない', () => {
+  const base = document([scenario('A'), scenario('B')]);
+  const record = { kind: 'present' as const, snapshot: createSnapshot(context(base)) };
+  const reviews = reviewScenarios(diffDocuments(base, document([scenario('B')])), [record]);
+  expect(reviews.map(review => ({ name: ('after' in review.diff ? review.diff.after : review.diff.before).scenario.name, state: review.state })))
+    .toEqual([{ name: 'B', state: 'unchanged' }, { name: 'A', state: 'deleted' }]);
+});
+
+test('[R-REVIEW-04] 同名Scenarioの削除確認を基準で対応済みの残存Scenarioへ移さない', () => {
+  const base = document([scenario('Same', [step('first')]), scenario('Same', [step('second')])]);
+  const second = matchScenarios(document([]), base)[1];
+  if (!second || second.kind !== 'added') throw new Error('missing scenario');
+  const record = { kind: 'deleted' as const, snapshot: createSnapshot(second.after) };
+  const reviews = reviewScenarios(diffDocuments(base, document([scenario('Same', [step('first')])])), [record]);
+  expect(reviews.map(review => ({
+    text: ('after' in review.diff ? review.diff.after : review.diff.before).scenario.steps[0]?.text, state: review.state,
+  }))).toEqual([{ text: 'first', state: 'unchanged' }, { text: 'second', state: 'reviewed' }]);
+});
+
+test.each([
+  { name: 'Step列', base: document([scenario('A'), scenario('B')]), current: document([scenario('C')]), saved: 0, kind: 'present' as const, states: ['deleted', 'deleted', 'unreviewed'] },
+  { name: '同名', base: document([scenario('Same', [step('first')]), scenario('Same', [step('second')])]), current: document([scenario('Same', [step('edited')])]), saved: 1, kind: 'deleted' as const, states: ['deleted', 'reviewed', 'unreviewed'] },
+])('[R-REVIEW-03] 基準に $name の別候補が残る曖昧な追加へレビューを移さない', ({ base, current, saved, kind, states }) => {
+  const pair = matchScenarios(document([]), base)[saved];
+  if (!pair || pair.kind !== 'added') throw new Error('missing scenario');
+  const record = { kind, snapshot: createSnapshot(pair.after) };
+  expect(reviewScenarios(diffDocuments(base, current), [record]).map(review => review.state)).toEqual(states);
+});

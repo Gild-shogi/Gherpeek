@@ -19,7 +19,7 @@ Feature: Scenarioのレビュー状態
       Then reviewedに戻る
 
   Rule: R-REVIEW-03 一意なStep列による改名だけをレビューに対応付ける
-    曖昧な対応付けによる確認漏れを避けるため、空のStep列や複数候補を改名と推測しない。
+    曖昧な対応付けによる確認漏れを避けるため、空のStep列や複数候補を改名と推測しない。比較基準で別Scenarioとの対応が確定した項目を、保存レコードの改名先にしない。
 
     Example: 同じ階層内の改名
       Given 一意なStep列を持つ申請Scenarioをレビュー済みである
@@ -32,6 +32,11 @@ Feature: Scenarioのレビュー状態
       When RenamedのStepをeditedに変えて再確定してからedited againに変える
       And secondのScenarioを削除する
       Then Renamedはchanged-againでsecondの削除だけがdeletedになる
+
+    Example: 別ScenarioのStep列が同じ場合の削除
+      Given 同じStep列のScenario AとBのうちAだけをレビュー済みである
+      When Aだけを削除する
+      Then BはunchangedのままAの削除を未確認として表示する
 
   Rule: R-REVIEW-04 削除確認と再追加を区別する
     削除への確認は再追加への確認を意味しない。解除すると起動時の比較基準に戻る。
@@ -47,6 +52,11 @@ Feature: Scenarioのレビュー状態
       Given 同名でStep列がfirstとsecondのScenarioを両方削除している
       When secondの削除だけを確認する
       Then firstはdeletedのままsecondだけがreviewedになる
+
+    Example: 同名Scenarioの片方の削除確認
+      Given 同名でStep列がfirstとsecondのうちsecondだけを削除している
+      When secondの削除を確認する
+      Then firstはunchangedのままsecondの削除だけがreviewedになる
 
     Example: 識別できない削除の確定
       Given 同名で同じStep列のScenarioを両方削除している

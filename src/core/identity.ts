@@ -43,7 +43,7 @@ function contexts(document: ReviewDocument): ScenarioContext[] {
   });
 }
 
-export function pairUnique<T>(before: readonly T[], after: readonly T[], key: (value: T) => string | null) {
+export function pairUnique<T>(before: readonly T[], after: readonly T[], key: (value: T) => string | null, canMatch?: (before: T, after: T) => boolean) {
   const group = (values: readonly T[]) => {
     const buckets = new Map<string, T[]>();
     for (const value of values) {
@@ -65,6 +65,7 @@ export function pairUnique<T>(before: readonly T[], after: readonly T[], key: (v
     const previous = values[0];
     const current = candidates?.[0];
     if (values.length !== 1 || candidates?.length !== 1 || previous === undefined || current === undefined) continue;
+    if (canMatch && !canMatch(previous, current)) continue;
     matched.push({ kind: 'matched', before: previous, after: current });
     matchedBefore.add(previous);
     matchedAfter.add(current);
