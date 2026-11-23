@@ -23,6 +23,10 @@ test.each([40, 60, 100])('[R-CLI-03][R-VIEW-04] %i列の実PTYで差分・復旧
     terminal = active;
     const waitText = (text: string) => expect.poll(() => active.text(), { timeout: 8000 }).toContain(text);
     await waitText('WATCHING');
+    active.send('f');
+    await waitText('[UNREVIEWED]');
+    active.send('f');
+    await waitText('[ALL]');
     active.send('j');
     await expect.poll(() => active.selected()).toContain('経費申請');
     active.send('j');
@@ -61,4 +65,65 @@ test.each([40, 60, 100])('[R-CLI-03][R-VIEW-04] %i列の実PTYで差分・復旧
   } finally {
     await cleanup();
   }
+}, 30000);
+
+test('実PTYでa/u/fと再起動復元・再変更・削除確認を操作する', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'gherpeek-tui-review-'));
+  let terminal: Pty | undefined;
+  onTestFinished(async () => { await terminal?.close(); await rm(root, { recursive: true, force: true }); });
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: root });
+  const source = 'Feature: Review\n  Scenario: Submit\n    Then manager approves\n';
+  const path = join(root, 'review.feature');
+  await writeFile(path, source);
+  git('init', '-q');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'add', '.');
+  git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid', 'commit', '-qm', 'fixture');
+  await writeFile(path, source.replace('manager', 'director'));
+  terminal = new Pty(100, root);
+  const waitText = (text: string) => expect.poll(() => terminal?.text(), { timeout: 8000 }).toContain(text);
+  try {
+    await waitText('1 unreviewed');
+    terminal.send('f');
+    await waitText('[UNREVIEWED]');
+    terminal.send('j');
+    await expect.poll(() => terminal?.selected()).toMatch(/^\s*> [^ ]+ +Review(?:\s|$)/);
+    terminal.send('j');
+    await expect.poll(() => terminal?.selected()).toMatch(/^\s*> [^ ]+ +Submit(?:\s|$)/);
+    terminal.send('a');
+    await waitText('0 unreviewed');
+    await terminal.save('phase3-reviewed-filter');
+    terminal.send('q');
+    expect(await terminal.waitForExit()).toBe(0);
+    await terminal.close();
+    terminal = new Pty(100, root);
+    await waitText('0 unreviewed');
+    terminal.send('j');
+    await expect.poll(() => terminal?.selected()).toMatch(/^\s*> [^ ]+ +Review(?:\s|$)/);
+    terminal.send('j');
+    await expect.poll(() => terminal?.selected()).toMatch(/^\s*> [^ ]+ +Submit(?:\s|$)/);
+    await waitText('✓');
+    terminal.send('u');
+    await waitText('1 unreviewed');
+    terminal.send('a');
+    await waitText('0 unreviewed');
+    await writeFile(path, source.replace('manager', 'president'));
+    await waitText('changed-again');
+    await waitText('- Then director approves');
+    await terminal.save('phase3-changed-again');
+    await writeFile(path, 'Feature: Review\n  Scenario: Submit\n    Given table\n      | a |\n      | a | b |\n');
+    await waitText('STALE');
+    terminal.send('a');
+    await waitText('レビュー確定できません');
+    await waitText('1 unreviewed');
+    await rm(path);
+    await waitText('DIFF deleted');
+    terminal.send('a');
+    await waitText('0 unreviewed');
+    terminal.send('f');
+    await waitText('[UNREVIEWED]');
+    await expect.poll(() => terminal?.selected()).toBe('');
+    await terminal.save('phase3-deletion-confirmed');
+    terminal.send('q');
+    expect(await terminal.waitForExit()).toBe(0);
+  } catch (error) { await terminal?.save('phase3-failure'); throw error; }
 }, 30000);

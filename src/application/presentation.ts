@@ -1,3 +1,4 @@
+import type { ScenarioReview, ReviewState } from '../core/snapshot.ts';
 import { matchScenarios, type ScenarioContext } from '../core/identity.ts';
 import type { ScenarioDiff, ScenarioField } from '../core/diff.ts';
 import type { Background, Metadata, Scenario, Step } from '../core/model.ts';
@@ -9,6 +10,8 @@ export type ReviewItem = Readonly<{
   name: string;
   depth: number;
   status: string;
+  reviewState: ReviewState | null;
+  review: ScenarioReview | null;
   file: FileReview;
   context: ScenarioContext | null;
   current: readonly string[];
@@ -19,13 +22,13 @@ export function reviewItems(files: readonly FileReview[]): readonly ReviewItem[]
   const items: ReviewItem[] = [];
   const occurrences = new Map<string, number>();
   for (const file of files) {
-    const add = (kind: ReviewItem['kind'], key: readonly unknown[], name: string, depth: number, status: string, current: readonly string[], changes: readonly string[], context: ScenarioContext | null = null) => {
+    const add = (kind: ReviewItem['kind'], key: readonly unknown[], name: string, depth: number, status: string, current: readonly string[], changes: readonly string[], context: ScenarioContext | null = null, review: ScenarioReview | null = null) => {
       const base = JSON.stringify([file.path, ...key]);
       const count = occurrences.get(base) ?? 0;
       occurrences.set(base, count + 1);
       const errors = file.state === 'ready' ? [] : file.errors;
       const notice = file.state === 'stale' ? ['STALE: 最後の正常な内容です。現在のファイルにはエラーがあります。', ...errors, ''] : errors;
-      items.push({ id: `${base}:${count}`, kind, name, depth, status, file, context, current: [...notice, ...current], changes: [...notice, ...changes] });
+      items.push({ id: `${base}:${count}`, kind, name, depth, status, reviewState: file.state === 'invalid' ? 'invalid' : review?.state ?? null, review, file, context, current: [...notice, ...current], changes: [...notice, ...changes] });
     };
     if (file.state === 'invalid') {
       add('file', ['file'], file.path, 0, 'invalid', file.source?.split('\n') ?? [], ['解析できないため比較できません。']);
@@ -33,25 +36,62 @@ export function reviewItems(files: readonly FileReview[]): readonly ReviewItem[]
     }
     const diff = file.diff;
     add('file', ['file'], file.path, 0, diff.kind, file.document.source.split('\n'), compareLines(diff.before.source.split('\n'), diff.after.source.split('\n'), diff.kind === 'unchanged'));
-    const feature = diff.feature;
+    const savedContext = file.scenarios[0]?.diff;
+    const saved = savedContext ? 'after' in savedContext ? savedContext.after : savedContext.before : null;
+    const feature = diff.feature ?? (saved ? { kind: 'deleted' as const, before: saved.feature, fields: [], scenarios: [], rules: [] } : null);
     if (!feature) continue;
     const value = 'after' in feature ? feature.after : feature.before;
     add('feature', ['feature'], value.name, 1, feature.kind, metadataLines(value, value.background), compareLines('before' in feature ? metadataLines(feature.before, feature.before.background) : null, 'after' in feature ? metadataLines(feature.after, feature.after.background) : null, feature.fields.length === 0 && feature.kind === 'unchanged'));
-    const scenarioItem = (change: ScenarioDiff, depth: number) => {
+    const scenarioItem = (review: ScenarioReview, depth: number) => {
+      const change = review.diff;
       const context = 'after' in change ? change.after : change.before;
       const identity = 'before' in change ? change.before : change.after;
-      add('scenario', ['scenario', identity.feature.name, identity.rule?.name ?? null, identity.scenario.name], context.scenario.name, depth, change.kind,
-        change.kind === 'deleted' ? ['現在の仕様には存在しません。', ...scenarioLines(context.scenario)] : contextLines(context), scenarioChanges(change), context);
+      add('scenario', ['scenario', identity.feature.name, identity.rule?.name ?? null, identity.scenario.name], context.scenario.name, depth, review.state === 'reviewed' || review.state === 'changed-again' ? review.state : change.kind,
+        change.kind === 'deleted' ? [review.state === 'reviewed' ? '削除確認済み。現在の仕様には存在しません。' : '現在の仕様には存在しません。', ...scenarioLines(context.scenario)] : contextLines(context), scenarioChanges(change), context, review);
     };
-    for (const change of feature.scenarios) scenarioItem(change, 2);
-    for (const rule of feature.rules) {
+    for (const review of file.scenarios) {
+      const context = 'after' in review.diff ? review.diff.after : review.diff.before;
+      if (!context.rule) scenarioItem(review, 2);
+    }
+    const rules = [...feature.rules];
+    for (const review of file.scenarios) {
+      const context = 'after' in review.diff ? review.diff.after : review.diff.before;
+      if (context.rule && !rules.some(rule => ('after' in rule ? rule.after : rule.before).name === context.rule?.name)) {
+        rules.push({ kind: 'deleted', before: context.rule, fields: [], scenarios: [] });
+      }
+    }
+    for (const rule of rules) {
       const value = 'after' in rule ? rule.after : rule.before;
       const identity = 'before' in rule ? rule.before : rule.after;
       add('rule', ['rule', identity.name], value.name, 2, rule.kind, metadataLines(value, value.background), compareLines('before' in rule ? metadataLines(rule.before, rule.before.background) : null, 'after' in rule ? metadataLines(rule.after, rule.after.background) : null, rule.fields.length === 0 && rule.kind === 'unchanged'));
-      for (const change of rule.scenarios) scenarioItem(change, 3);
+      for (const review of file.scenarios) {
+        const context = 'after' in review.diff ? review.diff.after : review.diff.before;
+        if (context.rule && (context.rule === value || context.rule.name === value.name && rules.filter(candidate => ('after' in candidate ? candidate.after : candidate.before).name === value.name).length === 1)) scenarioItem(review, 3);
+      }
     }
   }
   return items;
+}
+
+export type ReviewFilter = 'all' | 'unreviewed';
+
+export function needsReview(item: ReviewItem): boolean {
+  return item.reviewState === 'unreviewed' || item.reviewState === 'changed-again' || item.reviewState === 'deleted';
+}
+
+export function filterItems(items: readonly ReviewItem[], filter: ReviewFilter): readonly ReviewItem[] {
+  if (filter === 'all') return items;
+  const keep = new Set<ReviewItem>();
+  const parents: ReviewItem[] = [];
+  for (const item of items) {
+    while (parents.length && parents.at(-1)!.depth >= item.depth) parents.pop();
+    if (needsReview(item) || item.file.state !== 'ready') {
+      keep.add(item);
+      for (const parent of parents) keep.add(parent);
+    }
+    parents.push(item);
+  }
+  return items.filter(item => keep.has(item));
 }
 
 export function retainSelection(previous: readonly ReviewItem[], next: readonly ReviewItem[], selected: string | null): string | null {

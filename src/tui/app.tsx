@@ -5,7 +5,7 @@ import type { ReviewBrowser } from '../application/browser.ts';
 import { visibleText } from './text.ts';
 
 const marks: Readonly<Record<string, string>> = {
-  added: '+', deleted: '-', modified: '~', affected: '!', unchanged: '·', semantic: '~', textual: '=', invalid: 'ERROR',
+  reviewed: '✓', 'changed-again': '●', added: '+', deleted: '-', modified: '~', affected: '!', unchanged: '·', semantic: '~', textual: '=', invalid: 'ERROR',
 };
 
 const help = [
@@ -13,11 +13,12 @@ const help = [
   'j / k  または ↑ / ↓ : 一覧を移動',
   'Enter : 詳細を開く', 'Esc : 一覧へ戻る',
   'd : DIFF / CURRENT を切り替える', 'PageUp / PageDown : 詳細をスクロール',
+  'a : Scenarioのレビュー確定 / 削除確認', 'u : レビュー解除', 'f : ALL / UNREVIEWED',
   'r : 作業ファイルを再読み込み', '? : ヘルプを開閉', 'q / Ctrl+C : 終了', '',
   '+ ADDED / ~ MODIFIED / - DELETED', '! AFFECTED / = TEXTUAL / · UNCHANGED',
   'STALE : 最後の正常な内容。現在のファイルはエラー。', '',
   '比較基準は起動時のコミットに固定されます。',
-  'レビュー済み管理・保存はPhase 3で追加します。',
+  '✓ REVIEWED / ● CHANGED-AGAIN', 'レビュー済みScenarioは前回レビュー時点と比較します。',
 ];
 
 function oneLine(value: string): string {
@@ -44,7 +45,7 @@ export function App({ browser }: { browser: ReviewBrowser }) {
   const selectedIndex = Math.max(0, state.items.findIndex(item => item.id === state.selected));
   const selected = state.items[selectedIndex];
   const content = state.pane === 'help' ? wrapped([...help, '', `対象: ${browser.session.workspace.root}`, `基準: ${browser.session.baseline.label}`, ...state.errors], width - 2)
-    : wrapped(selected ? state.mode === 'diff' ? selected.changes : selected.current : ['featureファイルがありません。保存すると自動で表示します。'], detailWidth - 2);
+    : wrapped(selected ? state.mode === 'diff' ? selected.changes : selected.current : [state.filter === 'unreviewed' ? '未レビューの変更はありません。' : 'featureファイルがありません。保存すると自動で表示します。'], detailWidth - 2);
   const pageSize = Math.max(1, (state.pane === 'help' ? bodyHeight : detailHeight) - 1);
   const offset = Math.min(state.offset, Math.max(0, content.length - pageSize));
   const listSize = Math.max(1, listHeight - 1);
@@ -61,6 +62,9 @@ export function App({ browser }: { browser: ReviewBrowser }) {
     else if (input === 'k' || key.upArrow) browser.move(-1);
     else if (key.return) browser.show('detail');
     else if (input === 'd') browser.toggleDiff();
+    else if (input === 'a') void browser.markReviewed();
+    else if (input === 'u') void browser.unmarkReviewed();
+    else if (input === 'f') browser.toggleFilter();
     else if (input === 'r') void browser.session.reload();
   });
 
@@ -69,7 +73,7 @@ export function App({ browser }: { browser: ReviewBrowser }) {
     {state.items.slice(listStart, listStart + listSize).map(item => <Text key={item.id} inverse={item.id === state.selected} wrap="truncate-end">
       {`${item.id === state.selected ? '>' : ' '} ${item.file.state === 'stale' ? 'STALE ' : ''}${marks[item.status] ?? '?'}${'  '.repeat(item.depth)} ${oneLine(item.name)}`}
     </Text>)}
-    {!state.items.length && <Text dimColor>featureファイルなし</Text>}
+    {!state.items.length && <Text dimColor>{state.filter === 'unreviewed' ? '未レビューの変更なし' : 'featureファイルなし'}</Text>}
   </Box>;
 
   const detail = <Box width={state.pane === 'help' ? width : detailWidth} height={state.pane === 'help' ? bodyHeight : detailHeight} flexDirection="column" paddingX={1} overflow="hidden">
@@ -78,13 +82,13 @@ export function App({ browser }: { browser: ReviewBrowser }) {
   </Box>;
 
   return <Box width={width} height={height} flexDirection="column" overflow="hidden">
-    <Box height={1} flexShrink={0}><Text bold color={state.errors.length ? 'yellow' : 'cyan'} wrap="truncate-end">gherpeek · {state.errors.length ? 'ERROR' : 'WATCHING'} · {state.items.filter(item => item.kind === 'scenario' && item.status !== 'unchanged').length} changed</Text></Box>
+    <Box height={1} flexShrink={0}><Text bold color={state.errors.length ? 'yellow' : 'cyan'} wrap="truncate-end">{narrow ? '' : 'gherpeek · '}{state.errors.length ? 'ERROR' : 'WATCHING'} · {state.unreviewedCount} unreviewed {state.filter === 'unreviewed' ? '[UNREVIEWED]' : '[ALL]'}</Text></Box>
     <Box height={1} flexShrink={0}><Text dimColor wrap="truncate-end">base: {browser.session.baseline.label.slice(0, 12)} · {oneLine(browser.session.workspace.root)}</Text></Box>
-    <Box height={1} flexShrink={0}><Text color={state.errors.length ? 'red' : 'white'} wrap="truncate-end">{oneLine(state.errors.at(-1) ?? selected?.file.path ?? 'Waiting for .feature files')}</Text></Box>
+    <Box height={1} flexShrink={0}><Text color={state.notice !== null ? 'yellow' : state.errors.length ? 'red' : 'white'} wrap="truncate-end">{oneLine(state.notice ?? state.errors.at(-1) ?? selected?.file.path ?? (state.filter === 'unreviewed' ? '未レビューの変更なし' : 'Waiting for .feature files'))}</Text></Box>
     <Box height={bodyHeight} flexShrink={0} flexDirection={wide ? 'row' : 'column'} overflow="hidden">
       {state.pane === 'help' ? detail : narrow ? state.pane === 'detail' ? detail : list : <>{list}{detail}</>}
     </Box>
-    <Box height={1} flexShrink={0}><Text dimColor wrap="truncate-end">j/k Move  Enter Open  ? Help  q Quit</Text></Box>
-    <Box height={1} flexShrink={0}><Text dimColor wrap="truncate-end">Esc Back  d View  r Reload  PgUp/Dn</Text></Box>
+    <Box height={1} flexShrink={0}><Text dimColor wrap="truncate-end">j/k Move  Enter Open  a Review  u Undo</Text></Box>
+    <Box height={1} flexShrink={0}><Text dimColor wrap="truncate-end">f Filter  d View  ? Help  q Quit  PgUp/Dn</Text></Box>
   </Box>;
 }

@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { render } from 'ink';
 import { ReviewBrowser } from '../application/browser.ts';
 import { ReviewSession } from '../application/session.ts';
+import { ReviewStore } from '../infrastructure/storage/review-store.ts';
 import { loadBaseline } from '../infrastructure/git/baseline.ts';
 import { Workspace } from '../infrastructure/files/workspace.ts';
 import { App } from '../tui/app.tsx';
@@ -19,7 +20,8 @@ async function main(): Promise<void> {
   });
   if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('対話端末が必要です。パイプを使わず gherpeek tui ./features を実行してください。');
   const baseline = await loadBaseline(workspace.root, options.base, workspace.excluded);
-  const session = await ReviewSession.open(workspace, baseline);
+  const store = await ReviewStore.open(workspace.root, baseline.label);
+  const session = await ReviewSession.open(workspace, baseline, store);
   const browser = new ReviewBrowser(session);
   try {
     const app = render(createElement(App, { browser }), { alternateScreen: true, interactive: true, exitOnCtrlC: false });
