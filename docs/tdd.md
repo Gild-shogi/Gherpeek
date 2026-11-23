@@ -26,7 +26,7 @@
 
 型の宣言自体を確かめるテストは書かず、振る舞いをRed・Green・Refactorで実装しました。汎用の比較処理で既に満たしていた具体例は、追加テストで確認しています。
 
-`pnpm check` で90件のテスト（実PTY 4件を含む）、型検査、Lintが通過しました。7つのGherkinファイルの31 Rulesすべてにテストの参照があり、未参照は0件です。`pnpm demo` でも、日本語仕様の承認者変更を確認済みです。
+`pnpm check` で96件のテスト（実PTY 4件を含む）、型検査、Lintが通過しました。7つのGherkinファイルの31 Rulesすべてにテストの参照があり、未参照は0件です。`pnpm demo` でも、日本語仕様の承認者変更を確認済みです。
 
 仕様チェックは一時ディレクトリの入力で検証しました。不正な構文、ID重複、ID欠落、存在しないRuleへの参照はいずれも終了コード1になり、未参照Ruleだけの場合は件数を表示して終了コード0になります。
 
@@ -40,8 +40,8 @@ CI設定はactionlint、zizmor、`gh actions-lock --verify` を通過してい�
 | レビュー状態・保存レコード・削除確認の形 | readonly型・union型・型検査 |
 | 親コンテキスト、再変更と復帰、改名・曖昧な候補 | `test/review-state.test.ts` のCore単体テスト |
 | Git worktree・非Git XDGの保存先とスコープ | `test/review-store.test.ts` の実ファイル・一時Git結合テスト |
-| アトミック保存、保存順序、同時保存の排他、破損JSON・未知schema・不正構造 | ReviewStoreの結合テスト |
-| 起動復元、削除済みファイルの復元、解除、確定禁止、警告と復旧 | `test/session.test.ts` のApplication結合テスト |
+| アトミック保存、保存順序、同時保存の排他、古い状態の保存拒否、旧形式バケットの保持、破損JSON・未知schema・不正構造 | ReviewStoreの結合テスト |
+| 起動復元、削除済みファイルと実在する空ファイルの区別、同名Scenarioの改名元保持、旧形式の改名元移行、解除、確定禁止、警告と復旧 | `test/session.test.ts` のApplication結合テスト |
 | 未レビュー表示、親階層、選択の移動、未変更・エラー表示 | `test/browser.test.ts` のApplicationテスト |
 | a/u/f、再起動復元、再変更、STALE確定禁止、削除確認 | `test/tui.e2e.ts` の実PTY操作 |
 
