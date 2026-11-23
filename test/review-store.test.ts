@@ -33,7 +33,7 @@ test('[R-REVIEW-07] Git worktreeにアトミック保存しブランチと比較
   git('symbolic-ref', 'HEAD', 'refs/heads/first');
   expect((await (await ReviewStore.open(root, 'empty')).load()).records).toEqual(records);
   expect(await readdir(join(root, '.git/gherpeek'))).toEqual(['review-state.json']);
-  expect(JSON.parse(await readFile(first.path, 'utf8')).schemaVersion).toBe(1);
+  expect(JSON.parse(await readFile(first.path, 'utf8')).schemaVersion).toBe(2);
 });
 
 test('非GitはXDGのworkspaceハッシュに保存し破損や未知schemaを警告して空で継続する', async () => {
@@ -43,7 +43,7 @@ test('非GitはXDGのworkspaceハッシュに保存し破損や未知schemaを�
   expect(store.path).toMatch(/\/state\/gherpeek\/[a-f0-9]{64}\.json$/);
   expect(await store.load()).toEqual({ records: [], warning: null });
   await store.save(records);
-  for (const source of ['{', '{"schemaVersion":2,"buckets":{}}', '{"schemaVersion":1,"buckets":{"x":[{"kind":"present","snapshot":{}}]}}']) {
+  for (const source of ['{', '{"schemaVersion":3,"buckets":{}}', '{"schemaVersion":1,"buckets":{"x":[{"kind":"present","snapshot":{}}]}}']) {
     await writeFile(store.path, source);
     expect(await store.load()).toMatchObject({ records: [], warning: expect.any(String) });
   }
@@ -92,6 +92,33 @@ test('[R-REVIEW-07] 別スコープの同時保存は競合を通知し既存の
   await second.save(records);
   expect((await first.load()).records).toEqual(records);
   expect((await second.load()).records).toEqual(records);
+});
+
+test('[R-REVIEW-07] 同じスコープの古い読込状態から保存しても他のTUIの確定を失わない', async () => {
+  const { root, records } = await fixture();
+  const first = await ReviewStore.open(root, 'empty', join(root, 'state'));
+  const second = await ReviewStore.open(root, 'empty', join(root, 'state'));
+  await first.load();
+  await second.load();
+  await first.save(records);
+  await expect(second.save([])).rejects.toThrow('再起動');
+  await expect(second.save([])).rejects.toThrow('再起動');
+  expect((await first.load()).records).toEqual(records);
+  const latest = await second.load();
+  await second.save(latest.records);
+  expect((await first.load()).records).toEqual(records);
+});
+
+test('[R-REVIEW-07] 旧形式から移行したスコープを保存しても他の旧形式のスコープを保持する', async () => {
+  const { root, records } = await fixture();
+  const first = await ReviewStore.open(root, 'first', join(root, 'state'));
+  const second = await ReviewStore.open(root, 'second', join(root, 'state'));
+  await first.save(records);
+  await writeFile(first.path, JSON.stringify({ schemaVersion: 1, buckets: { [first.scope]: records, [second.scope]: records } }));
+  expect(await first.load()).toMatchObject({ records, legacyIdentity: true });
+  await first.save(records);
+  expect(await first.load()).toEqual({ records, warning: null });
+  expect(await second.load()).toMatchObject({ records, legacyIdentity: true });
 });
 
 test('linked worktreeは主worktreeと異なる保存領域を使う', async () => {

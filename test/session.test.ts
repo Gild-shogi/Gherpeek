@@ -191,6 +191,42 @@ test('[R-REVIEW-03] 同名Scenarioの改名元を再確定後も保持し別の�
   } finally { await session?.close(); await rm(root, { recursive: true, force: true }); }
 });
 
+test.each(['first', 'edited'])('[R-REVIEW-07] 旧形式の改名元を%sのStep列から移行し曖昧な対応は警告する', async reviewedStep => {
+  const root = await mkdtemp(join(tmpdir(), 'gherpeek-migrate-'));
+  let session: ReviewSession | undefined;
+  try {
+    const { ReviewStore } = await import('../src/infrastructure/storage/review-store.ts');
+    const { parseGherkin } = await import('../src/infrastructure/gherkin/parse.ts');
+    const { matchScenarios } = await import('../src/core/identity.ts');
+    const { createSnapshot } = await import('../src/core/snapshot.ts');
+    const base = 'Feature: Example\n  Scenario: Same\n    Given first\n  Scenario: Same\n    Given second\n';
+    const source = base.replace('Scenario: Same', 'Scenario: Renamed').replace('Given first', `Given ${reviewedStep}`);
+    const path = join(root, 'example.feature');
+    await writeFile(path, source);
+    const parsed = parseGherkin('example.feature', source);
+    if (!parsed.ok) throw new Error('invalid fixture');
+    const pair = matchScenarios({ filePath: 'example.feature', source: '', feature: null }, parsed.document)[0];
+    if (!pair || pair.kind !== 'added') throw new Error('missing scenario');
+    const store = await ReviewStore.open(root, 'base', join(root, 'state'));
+    await store.save([]);
+    await writeFile(store.path, JSON.stringify({ schemaVersion: 1, buckets: { [store.scope]: [{
+      kind: 'present', snapshot: createSnapshot(pair.after), baselineKey: JSON.stringify(['example.feature', 'Example', null, 'Same']),
+    }] } }));
+    session = await ReviewSession.open(await Workspace.open(root, []), { label: 'base', sources: new Map([['example.feature', base]]) }, store);
+    expect(session.getSnapshot().errors.length).toBe(reviewedStep === 'first' ? 0 : 1);
+    if (reviewedStep === 'edited') expect(session.getSnapshot().errors.join()).toContain('一意');
+    await writeFile(path, source.replace(`Given ${reviewedStep}`, 'Given next'));
+    await session.reload();
+    const file = session.getSnapshot().files[0];
+    if (!file || file.state !== 'ready') throw new Error('missing file');
+    expect(file.scenarios.filter(review => review.state === 'deleted')).toHaveLength(reviewedStep === 'first' ? 0 : 1);
+    const target = file.scenarios.find(review => 'after' in review.diff && review.diff.after.scenario.name === 'Renamed');
+    if (!target) throw new Error('missing scenario');
+    await session.markReviewed(file.path, target);
+    expect((await store.load()).legacyIdentity).toBeUndefined();
+  } finally { await session?.close(); await rm(root, { recursive: true, force: true }); }
+});
+
 test('[R-REVIEW-03] 同名Scenarioの追加確定で別Scenarioの削除を確認済みにしない', async () => {
   const root = await mkdtemp(join(tmpdir(), 'gherpeek-same-name-'));
   let session: ReviewSession | undefined;

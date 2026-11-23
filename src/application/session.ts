@@ -1,4 +1,4 @@
-import { createSnapshot, isIdentifiableScenario, snapshotKey, type ReviewRecord, type ScenarioReview } from '../core/snapshot.ts';
+import { createSnapshot, isIdentifiableScenario, migrateReviewRecords, snapshotKey, type ReviewRecord, type ScenarioReview } from '../core/snapshot.ts';
 import type { ParseResult } from '../core/model.ts';
 import type { Baseline } from '../infrastructure/git/baseline.ts';
 import { excludedPath } from '../infrastructure/files/scope.ts';
@@ -9,7 +9,7 @@ import { updateReview, withReviews, type FileReview, type FileUpdate } from './r
 export type SessionSnapshot = Readonly<{ files: readonly FileReview[]; errors: readonly string[] }>;
 
 export type ReviewPersistence = Readonly<{
-  load: () => Promise<Readonly<{ records: readonly ReviewRecord[]; warning: string | null }>>;
+  load: () => Promise<Readonly<{ records: readonly ReviewRecord[]; warning: string | null; legacyIdentity?: true }>>;
   save: (records: readonly ReviewRecord[]) => Promise<void>;
 }>;
 
@@ -45,8 +45,10 @@ export class ReviewSession {
       if (store) {
         try {
           const loaded = await store.load();
-          session.records = loaded.records;
-          if (loaded.warning) session.errors.set('store', loaded.warning);
+          const migrated = loaded.legacyIdentity ? migrateReviewRecords(loaded.records, [...session.bases.values()].flatMap(result => result.ok ? [result.document] : [])) : { records: loaded.records, warning: null };
+          session.records = migrated.records;
+          const warning = [loaded.warning, migrated.warning].filter(Boolean).join('\n');
+          if (warning) session.errors.set('store', warning);
         } catch (error) { session.errors.set('store', `レビュー状態の読み込みに失敗しました: ${String(error)}`); }
       }
       await session.watcher.ready;

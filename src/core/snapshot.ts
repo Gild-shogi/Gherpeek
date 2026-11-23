@@ -20,6 +20,22 @@ export function snapshotKey(context: ScenarioContext): string {
   return JSON.stringify([context.filePath, context.feature.name, context.rule?.name ?? null, context.scenario.name, context.scenario.steps.map(stepValue)]);
 }
 
+export function migrateReviewRecords(records: readonly ReviewRecord[], baselines: readonly ReviewDocument[]) {
+  const contexts = baselines.flatMap(document => matchScenarios({ filePath: document.filePath, source: '', feature: null }, document)
+    .flatMap(pair => pair.kind === 'added' ? [pair.after] : []));
+  let unresolved = 0;
+  const migrated = records.map((record): ReviewRecord => {
+    if (!record.baselineKey) return record;
+    const named = contexts.filter(context => JSON.stringify([context.filePath, context.feature.name, context.rule?.name ?? null, context.scenario.name]) === record.baselineKey);
+    const candidates = named.length === 1 ? named : named.filter(context => JSON.stringify(context.scenario.steps.map(stepValue)) === JSON.stringify(record.snapshot.scenario.steps.map(stepValue)));
+    const previous = candidates.length === 1 ? candidates[0] : undefined;
+    if (previous && isIdentifiableScenario(previous, contexts)) return { ...record, baselineKey: snapshotKey(previous) };
+    unresolved += 1;
+    return { kind: record.kind, snapshot: record.snapshot };
+  });
+  return { records: migrated, warning: unresolved ? `旧レビュー状態の改名元を一意に特定できないため、${unresolved}件の対応を解除しました。削除項目を再確認してください。` : null };
+}
+
 function scopedKey(context: ScenarioContext, content: unknown): string | null {
   if (context.rule && context.feature.children.filter(child => child.kind === 'rule' && child.name === context.rule?.name).length !== 1) return null;
   return JSON.stringify([context.filePath, context.feature.name, context.rule?.name ?? null, content]);
