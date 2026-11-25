@@ -1,5 +1,6 @@
+import { realpath } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
-import { relative, sep } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 import { promisify } from 'node:util';
 import { excludedPath } from '../files/scope.ts';
 
@@ -11,10 +12,8 @@ export type Baseline = Readonly<{
 }>;
 
 export async function loadBaseline(root: string, reference: string | null, excluded: readonly string[] = []): Promise<Baseline> {
-  const git = (args: readonly string[]) => execute('git', ['--no-pager', '--literal-pathspecs', ...args], {
-    cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
-    env: { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0' },
-  });
+  root = await realpath(root);
+  const git = gitAt(root);
   let repository: string;
   try {
     repository = (await git(['rev-parse', '--show-toplevel'])).stdout.replace(/\n$/u, '');
@@ -45,4 +44,30 @@ export async function loadBaseline(root: string, reference: string | null, exclu
     sources.set(name, (await git(['cat-file', 'blob', blob])).stdout);
   }));
   return { label: oid, sources };
+}
+
+function gitAt(root: string) {
+  return (args: readonly string[]) => execute('git', ['--no-pager', '--literal-pathspecs', ...args], {
+    cwd: root, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024,
+    env: { ...process.env, LC_ALL: 'C', GIT_OPTIONAL_LOCKS: '0', GIT_NO_LAZY_FETCH: '1', GIT_ALLOW_PROTOCOL: '', GIT_TERMINAL_PROMPT: '0' },
+  });
+}
+
+export async function reviewLocation(root: string): Promise<Readonly<{ path: string; branch: string }> | null> {
+  root = await realpath(root);
+  const git = gitAt(root);
+  try {
+    await git(['rev-parse', '--show-toplevel']);
+  } catch (error) {
+    if (error instanceof Error && 'stderr' in error && typeof error.stderr === 'string' && error.stderr.includes('not a git repository')) return null;
+    throw error;
+  }
+  let symbolic: string | null = null;
+  try { symbolic = (await git(['symbolic-ref', '--quiet', 'HEAD'])).stdout.trim(); }
+  catch (error) { if (!(error instanceof Error && 'code' in error && error.code === 1)) throw error; }
+  let oid: string | null = null;
+  try { oid = (await git(['rev-parse', '--verify', '--quiet', 'HEAD'])).stdout.trim(); }
+  catch (error) { if (!(error instanceof Error && 'code' in error && error.code === 1)) throw error; }
+  const branch = symbolic ? oid ? symbolic : `unborn:${symbolic}` : `detached:${oid}`;
+  return { path: resolve(root, (await git(['rev-parse', '--git-path', 'gherpeek/review-state.json'])).stdout.replace(/\r?\n$/u, '')), branch };
 }

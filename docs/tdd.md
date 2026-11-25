@@ -1,6 +1,6 @@
 # Coreと単独TUIの検証計画
 
-合意した24 Rulesを対象に、公式パーサー、純粋なコアロジック、ファイルとGitの境界、実PTYの操作を検証します。
+合意した31 Rulesを対象に、公式パーサー、純粋なコアロジック、ファイルとGitの境界、実PTYの操作を検証します。
 
 | 保証する内容 | 保証先 | 状態 |
 |---|---|---|
@@ -26,8 +26,29 @@
 
 型の宣言自体を確かめるテストは書かず、振る舞いをRed・Green・Refactorで実装しました。汎用の比較処理で既に満たしていた具体例は、追加テストで確認しています。
 
-`pnpm check` で48件のテスト、型検査、ReactのLintが通過し、6つのGherkinファイルの24 Rulesすべてにテストの参照があります。`pnpm demo` でも、日本語仕様の承認者変更を確認済みです。
+`pnpm check` で106件のテスト（実PTY 4件を含む）、型検査、Lintが通過しました。7つのGherkinファイルの31 Rulesすべてにテストの参照があり、未参照は0件です。`pnpm demo` でも、日本語仕様の承認者変更を確認済みです。
 
 仕様チェックは一時ディレクトリの入力で検証しました。不正な構文、ID重複、ID欠落、存在しないRuleへの参照はいずれも終了コード1になり、未参照Ruleだけの場合は件数を表示して終了コード0になります。
 
 CI設定はactionlint、zizmor、`gh actions-lock --verify` を通過しています。Phase 2のGitHub上のCI実行は未確認です。実PTYのテキスト・ANSI・SVG記録は `.artifacts/phase2/` に保存します。
+
+
+## Phase 3の保証先
+
+| 保証する内容 | 保証先 |
+|---|---|
+| レビュー状態・保存レコード・削除確認の形 | readonly型・union型・型検査 |
+| 親コンテキスト、再変更と復帰、改名・曖昧な候補 | `test/review-state.test.ts` のCore単体テスト |
+| Git worktree・非Git XDGの保存先とスコープ | `test/review-store.test.ts` の実ファイル・一時Git結合テスト |
+| アトミック保存、保存順序、同時保存の排他、古い状態の保存拒否、旧形式バケットの保持、破損JSON・未知schema・不正構造 | ReviewStoreの結合テスト |
+| 起動復元、削除済みファイルと実在する空ファイルの区別、同名Scenarioの改名元保持、旧形式の改名元移行、解除、確定禁止、警告と復旧 | `test/session.test.ts` のApplication結合テスト |
+| 未レビュー表示、親階層、選択の移動、未変更・エラー表示 | `test/browser.test.ts` のApplicationテスト |
+| a/u/f、再起動復元、再変更、STALE確定禁止、削除確認 | `test/tui.e2e.ts` の実PTY操作 |
+
+TDDでは状態と保存の入口で失敗を確認し、実装後に検証しています。改名確定後にStepを再編集すると旧名の削除が再浮上するケースも修正前の失敗を確認し、対応キーの保存で修正しました。実PTYの連続キー入力は各選択状態を待って送信します。E2Eの読み取りレビューは指摘なしです。
+
+検証環境はNode.js 24.22.1、pnpm 12.14.0です。既定シェルのNode 26は使用せず、Node 24をPATHの先頭に指定します。実監視とPTYはサンドボックスの制限を受けるため、許可された環境で検証します。記録は `.artifacts/phase2/phase3-reviewed-filter.*`、`phase3-changed-again.*`、`phase3-deletion-confirmed.*` です。
+
+保存済みパスの復元でも `--exclude` を維持し、除外したレコード自体は保存領域に保持することを回帰テストで検証しました。再読み込みと監視通知の競合はI/O境界で再現し、reloadが保留中・実行中の読み込みの反映を待つよう修正しました。40列でもフィルタ名を省略せず表示することを実PTYで検証しました。
+
+Phase 3のローカル検証は完了しています。新規のR-REVIEW-01〜R-REVIEW-07を含む全31 Rulesが参照済みです。GitHub上のCI結果は[PR #3のChecks](https://github.com/Gild-shogi/Gherpeek/pull/3/checks)で確認できます。
