@@ -52,3 +52,7 @@ TDDでは状態と保存の入口で失敗を確認し、実装後に検証し�
 保存済みパスの復元でも `--exclude` を維持し、除外したレコード自体は保存領域に保持することを回帰テストで検証しました。再読み込みと監視通知の競合はI/O境界で再現し、reloadが保留中・実行中の読み込みの反映を待つよう修正しました。40列でもフィルタ名を省略せず表示することを実PTYで検証しました。
 
 Phase 3のローカル検証は完了しています。新規のR-REVIEW-01〜R-REVIEW-07を含む全31 Rulesが参照済みです。GitHub上のCI結果は[PR #3のChecks](https://github.com/Gild-shogi/Gherpeek/pull/3/checks)で確認できます。
+
+## Phase 4の保証先
+
+検出・引数・ID検証は単体テスト、分割前検証と失敗時の動作は偽tmuxのCLI結合テスト、分割とフォーカスの維持は実tmuxのE2Eで保証します。詳細は [docs/phase4-plan.md](phase4-plan.md) にあります。`pnpm check` は111テストと全36 Rules（未参照0件）で通過しています。OrcaはWSL2上の手動確認です。
