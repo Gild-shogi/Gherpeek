@@ -134,3 +134,4 @@ CIはNode.js 24で `pnpm check` と、配布物をインストールして起動
 
 - [レビュー状態・スナップショット保存](docs/phase3-plan.md)
 - [tmux・Orcaの分割起動](docs/phase4-plan.md)
+- [公開準備とnpmへのリリース](docs/phase5-plan.md)
