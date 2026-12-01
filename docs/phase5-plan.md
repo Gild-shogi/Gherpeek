@@ -19,7 +19,7 @@ Nodeは `node_modules` 配下の `.ts` の型除去に対応していないた�
 事前にnpmjs.comでパッケージ `gherpeek` のTrusted Publisherに、`Gild-shogi/Gherpeek` とワークフロー `release.yml` を登録します。新しいパッケージを初回からOIDCで公開できるかは、npmのドキュメントから確認できていません。登録画面がパッケージの作成前に使えない場合は、初回だけ手動で `npm publish --access public` を実行します。
 
 ```bash
-pnpm version patch   # package.jsonの更新とタグの作成
+npm version patch    # package.jsonの更新、コミット、タグの作成
 git push --follow-tags
 ```
 
