@@ -2,7 +2,7 @@
 
 AIが変更するGherkin仕様を、人間が作業を中断せずにレビューするためのTUIを開発しています。行単位の差分では把握しにくい、Scenarioの変更や共有するBackgroundの影響を確認できることが目的です。
 
-現在は **Phase 3のレビュー状態管理と保存** まで実装しています。指定ディレクトリのGherkinを監視し、Scenarioの前回レビュー済みスナップショット、またはGitとの構造化差分を自動表示します。レビュー後の再変更・削除を追跡し、未確認の変更に表示を絞れます。構文エラー中は最後の正常な表示を保持し、レビュー確定を禁止します。tmux・Orcaの分割起動はPhase 4です。
+現在は **Phase 4のターミナル統合** まで実装しています。指定ディレクトリのGherkinを監視し、Scenarioの前回レビュー済みスナップショット、またはGitとの構造化差分を自動表示します。レビュー後の再変更・削除を追跡し、未確認の変更に表示を絞れます。構文エラー中は最後の正常な表示を保持し、レビュー確定を禁止します。`gherpeek open` でtmux・Orcaの隣のペインにTUIを開けます。
 
 ## 開発環境と実行方法
 
@@ -22,6 +22,13 @@ mise exec -- pnpm start tui ./features
 ```bash
 mise exec -- pnpm start tui . --base HEAD~1 --exclude vendor
 mise exec -- node bin/gherpeek.ts tui --help
+```
+
+AIエージェントの横でレビューする場合は `open` を使います。tmux、Orcaの順に自動検出し、起動元のペインのフォーカスを移さずに横へ分割します。どちらも検出できない場合や分割に失敗した場合は、理由を表示して現在のターミナルで起動します。`--terminal tmux|orca` で明示した場合は、分割できなければ終了コード1で終了します。
+
+```bash
+mise exec -- node bin/gherpeek.ts open ./features
+mise exec -- node bin/gherpeek.ts open ./features --terminal orca
 ```
 
 パス省略時は現在のディレクトリを監視します。`.git` と `node_modules` は標準で除外し、監視対象内のシンボリックリンクは追跡しません。対話端末から起動してください。npmへの配布はまだ行っていません。
@@ -110,3 +117,4 @@ CIはNode.js 24で `pnpm check` を実行します。アクションの依存は
 - [単独TUIとファイル監視](docs/phase2-plan.md)
 
 - [レビュー状態・スナップショット保存](docs/phase3-plan.md)
+- [tmux・Orcaの分割起動](docs/phase4-plan.md)
