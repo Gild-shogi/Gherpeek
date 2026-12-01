@@ -24,3 +24,4 @@ jobs:
           version: '2026.10.17'
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
+      - run: pnpm check:package

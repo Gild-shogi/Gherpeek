@@ -1,0 +1,36 @@
+name: Release to npm
+
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.2.8
+        with:
+          version: '2026.10.17'
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: タグとpackage.jsonのバージョンを照合する
+        run: test "${TAG}" = "v$(node -p "require('./package.json').version")"
+        env:
+          TAG: ${{ github.ref_name }}
+      - run: pnpm check
+      - run: pnpm check:package
+      # Why not pnpm publish: Trusted Publishing（OIDC）はnpm CLI 11.5.1以上で対応している。
+      - run: npm publish
