@@ -1,4 +1,4 @@
-name: Release to npm
+name: Release to GitHub Packages
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write
+      packages: write
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -32,5 +32,11 @@ jobs:
           TAG: ${{ github.ref_name }}
       - run: pnpm check
       - run: pnpm check:package
-      # Why not pnpm publish: Trusted Publishing（OIDC）はnpm CLI 11.5.1以上で対応している。
-      - run: npm publish
+      - name: GitHub Packagesへ公開する
+        run: |
+          # Why not 二重引用符: トークンの値をファイルへ残さず、npmに実行時の環境変数から読ませる。
+          # shellcheck disable=SC2016
+          echo '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' >> ~/.npmrc
+          npm publish
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

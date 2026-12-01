@@ -10,15 +10,17 @@ AIが変更するGherkin仕様を、人間が作業を中断せずにレビュ�
 
 ## インストール
 
-Node.js 24が必要です。
+Node.js 24が必要です。GitHub Packagesで配布しており、インストールにも `read:packages` スコープを持つPersonal access token（classic）が必要です。
 
 ```bash
-npm install -g gherpeek
+echo "@gild-shogi:registry=https://npm.pkg.github.com" >> ~/.npmrc
+npm login --scope=@gild-shogi --auth-type=legacy --registry=https://npm.pkg.github.com   # パスワードにトークンを入力
+npm install -g @gild-shogi/gherpeek
 gherpeek open ./features      # tmux・Orcaの隣のペインに開く
 gherpeek tui ./features       # 現在のターミナルで開く
 ```
 
-インストールせずに `npx gherpeek open ./features` でも実行できます。分割起動にはtmux、またはOrcaのターミナルが必要です。どちらもない場合は現在のターミナルで起動します。
+インストールせずに `npx @gild-shogi/gherpeek open ./features` でも実行できます。分割起動にはtmux、またはOrcaのターミナルが必要です。どちらもない場合は現在のターミナルで起動します。
 
 ## 開発環境と実行方法
 
@@ -134,4 +136,4 @@ CIはNode.js 24で `pnpm check` と、配布物をインストールして起動
 
 - [レビュー状態・スナップショット保存](docs/phase3-plan.md)
 - [tmux・Orcaの分割起動](docs/phase4-plan.md)
-- [公開準備とnpmへのリリース](docs/phase5-plan.md)
+- [公開準備とGitHub Packagesへのリリース](docs/phase5-plan.md)

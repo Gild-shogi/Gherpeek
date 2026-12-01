@@ -16,13 +16,15 @@ Gherpeek is a terminal UI for reviewing Gherkin specifications while an AI codin
 
 ## Install
 
-Requires Node.js 24.
+Requires Node.js 24. The package is published to GitHub Packages, which requires a personal access token (classic) with the `read:packages` scope even for installs.
 
 ```bash
-npm install -g gherpeek
+echo "@gild-shogi:registry=https://npm.pkg.github.com" >> ~/.npmrc
+npm login --scope=@gild-shogi --auth-type=legacy --registry=https://npm.pkg.github.com   # password: the token
+npm install -g @gild-shogi/gherpeek
 ```
 
-Or run without installing: `npx gherpeek open ./features`.
+Or run without installing: `npx @gild-shogi/gherpeek open ./features`.
 
 ## Usage
 

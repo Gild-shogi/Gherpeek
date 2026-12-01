@@ -1,5 +1,5 @@
 {
-  "name": "gherpeek",
+  "name": "@gild-shogi/gherpeek",
   "version": "0.1.0",
   "description": "Semantic Gherkin review for AI-assisted development",
   "keywords": [
@@ -19,6 +19,9 @@
   "homepage": "https://github.com/Gild-shogi/Gherpeek#readme",
   "bugs": {
     "url": "https://github.com/Gild-shogi/Gherpeek/issues"
+  },
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
   },
   "type": "module",
   "bin": {
