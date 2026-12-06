@@ -1,6 +1,6 @@
+#!/usr/bin/env node
 import { createElement } from 'react';
 import { render } from 'ink';
-import { fileURLToPath } from 'node:url';
 import { ReviewBrowser } from '../application/browser.ts';
 import { ReviewSession } from '../application/session.ts';
 import { ReviewStore } from '../infrastructure/storage/review-store.ts';
@@ -51,7 +51,8 @@ function openWorkspace(options: Watch): Promise<Workspace> {
 }
 
 async function openPane(options: Extract<Options, { kind: 'open' }>, root: string): Promise<boolean> {
-  const command = [process.execPath, fileURLToPath(new URL('../../bin/gherpeek.ts', import.meta.url)), 'tui', root,
+  // Why not a fixed path: 開発時はtsx経由のbin/gherpeek.ts、配布時はdist/のJSで、起動方法が異なる。
+  const command = [process.execPath, ...process.execArgv, process.argv[1] ?? '', 'tui', root,
     ...(options.base === null ? [] : ['--base', options.base]), ...options.excluded.flatMap(directory => ['--exclude', directory])];
   const plan = planSplit(options.terminal, process.env, command, process.cwd());
   let reason: string;
